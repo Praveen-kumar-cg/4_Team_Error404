@@ -229,43 +229,31 @@ Payment Completion
 
 ### Home Page — Light Mode
 
-![Home Page](./screenshots/home-light.png)
+![Home Page](./assets/screenshots/home-light.jpeg)
 
 ### Home Page — Dark Mode
 
-![Dark Mode](./screenshots/home-dark.png)
+![Dark Mode](./assets/screenshots/home-dark.jpeg)
 
 ### Login and Registration Page
 
-![Login Page](./screenshots/login.png)
+![Login Page](./assets/screenshots/login.jpeg)
 
 ### Vendor Dashboard
 
-![Vendor Dashboard](./screenshots/vendor.png)
-
-### Invoice Submission
-
-![Invoice Submission](./screenshots/submit-invoice.png)
-
-### Invoice Tracking Page
-
-![Invoice Tracking](./screenshots/tracking.png)
+![Vendor Dashboard](./assets/screenshots/vendor.jpeg)
 
 ### Officer Dashboard
 
-![Officer Dashboard](./screenshots/officer.png)
+![Officer Dashboard](./assets/screenshots/officer.jpeg)
 
 ### Administrator Dashboard
 
-![Admin Dashboard](./screenshots/admin.png)
-
-### Deadline Monitoring and Analytics
-
-![Analytics](./screenshots/analytics.png)
+![Admin Dashboard](./assets/screenshots/admin.jpeg)
 
 ### Mobile Responsive View
 
-![Mobile View](./screenshots/mobile.png)
+![Mobile View](./assets/screenshots/mobile.jpeg)
 
 ---
 
