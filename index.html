@@ -1,1 +1,758 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta
+    name="description"
+    content="BillTrace — Transparent five-desk government invoice tracking. Every invoice. Every desk. On time."
+  />
+  <title>billtrace. — Every invoice. Every desk. On time.</title>
 
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Manrope:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <!-- ======================================================================
+       VIEW 1: EDITORIAL LANDING PAGE
+       ====================================================================== -->
+  <div id="view-landing" class="view-section is-active">
+    <header class="site-header">
+      <div class="container site-header__inner">
+        <a href="#landing" class="brand-lockup" data-route="landing" aria-label="BillTrace Home">
+          <svg class="brand-logo" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="28" height="28" rx="4" stroke="currentColor" stroke-width="2.2" />
+            <path d="M8 11H24M8 16H19M8 21H14" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" />
+            <circle cx="22.5" cy="20.5" r="3.2" fill="var(--accent-primary)" stroke="currentColor" stroke-width="1.6" />
+          </svg>
+          <span>billtrace.</span>
+        </a>
+
+        <nav class="site-nav" aria-label="Primary navigation">
+          <a href="#delay-graph" class="nav-link" data-nav-section="delay-graph">Delay Insights</a>
+          <a href="#how-it-works" class="nav-link" data-nav-section="how-it-works">Five Desks</a>
+          <a href="#entry-points" class="nav-link" data-nav-section="entry-points">Portals</a>
+          <a href="#help-center" class="nav-link" data-nav-section="help-center">Help Center</a>
+        </nav>
+
+        <div class="header-actions">
+          <button type="button" class="btn-icon" data-theme-toggle aria-label="Toggle color theme"></button>
+          <button type="button" class="btn btn-secondary btn-sm hide-xs" id="landing-signin-btn" data-route="login">
+            Sign In
+          </button>
+          <button
+            type="button"
+            class="mobile-menu-btn"
+            id="landing-menu-btn"
+            aria-label="Open navigation menu"
+            aria-expanded="false"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M3 6h18M3 12h18M3 18h18" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <nav class="mobile-nav-drawer" id="landing-mobile-nav" aria-label="Mobile navigation">
+        <a href="#delay-graph" class="mobile-nav-link" data-close-mobile-nav>Delay Insights</a>
+        <a href="#how-it-works" class="mobile-nav-link" data-close-mobile-nav>Five Desks</a>
+        <a href="#entry-points" class="mobile-nav-link" data-close-mobile-nav>Portals</a>
+        <a href="#help-center" class="mobile-nav-link" data-close-mobile-nav>Help Center</a>
+        <button type="button" class="btn btn-primary" data-route="login">Sign In</button>
+      </nav>
+    </header>
+
+    <main id="main-content">
+      <!-- Spacious Split-Screen Hero -->
+      <section class="hero-section">
+        <div class="container hero-grid">
+          <div>
+            <span class="eyebrow">A NEW STANDARD IN TRANSPARENCY</span>
+            <h1 class="hero-headline">
+              Every invoice.<br />
+              Every desk.<br />
+              <span class="font-serif-italic">On time.</span>
+            </h1>
+            <p class="hero-subcopy">
+              See which office holds your invoice, who is responsible, and how many days remain in the 45-day payment
+              window. Clear status updates replace months of waiting in the dark.
+            </p>
+            <div class="hero-cta-group">
+              <button type="button" class="btn btn-primary" data-route="track">Track your invoice</button>
+              <a href="#delay-graph" class="btn btn-secondary">See where delays happen</a>
+            </div>
+          </div>
+
+          <!-- Streamlined Essential Invoice Preview -->
+          <div class="hero-preview-card" aria-label="Interactive fictional invoice preview">
+            <div class="preview-header">
+              <span class="eyebrow">FICTIONAL SAMPLE PREVIEW</span>
+              <div class="preview-tabs" role="tablist" aria-label="Sample invoices">
+                <button type="button" class="preview-tab is-active" data-hero-sample="1">BT-2026-4705</button>
+                <button type="button" class="preview-tab" data-hero-sample="0">BT-2026-4812</button>
+                <button type="button" class="preview-tab" data-hero-sample="2">BT-2026-4920</button>
+              </div>
+            </div>
+            <div id="hero-preview-body"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Signature Homepage Graph: Where payments get delayed. -->
+      <section id="delay-graph" class="section-block">
+        <div class="container">
+          <div class="bottleneck-layout">
+            <div class="bottleneck-intro">
+              <span class="eyebrow">FICTIONAL DEMONSTRATION DATA</span>
+              <h2 class="section-title">
+                Where payments get <span class="font-serif-italic">delayed.</span>
+              </h2>
+              <p class="text-muted">
+                Compare each desk's allowed time against actual days spent for the selected sample invoice.
+              </p>
+              <div id="bottleneck-callout" class="bottleneck-callout"></div>
+              <div class="bchart-legend" aria-label="Chart legend">
+                <span class="legend-item"><span class="legend-swatch legend-swatch--allowed"></span>Allowed limit</span>
+                <span class="legend-item"><span class="legend-swatch legend-swatch--ok"></span>Within limit</span>
+                <span class="legend-item"><span class="legend-swatch legend-swatch--delay"></span>Delayed</span>
+              </div>
+            </div>
+
+            <div class="card bottleneck-card">
+              <div class="card-header" style="margin-bottom: 1rem;">
+                <div>
+                  <div class="mono" id="bottleneck-invoice-label" style="font-weight: 700;">BT-2026-4705</div>
+                  <div class="text-muted" style="font-size: 0.82rem;">Allowed vs. actual days across all five desks</div>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" id="bottleneck-inspect-btn">
+                  View timeline
+                </button>
+              </div>
+              <div
+                id="bottleneck-chart"
+                class="bottleneck-chart"
+                role="img"
+                aria-label="Horizontal bar chart comparing allowed and actual processing days across five desks"
+              ></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Compact Five-Desk Visual Workflow -->
+      <section id="how-it-works" class="section-block">
+        <div class="container">
+          <div class="section-header">
+            <span class="eyebrow">PROPOSED PROTOTYPE RULES &middot; 45 DAYS TOTAL</span>
+            <h2 class="section-title">
+              Five desks. <span class="font-serif-italic">One clear clock.</span>
+            </h2>
+          </div>
+
+          <ol class="workflow-rail" aria-label="Five-desk invoice workflow">
+            <li class="workflow-step">
+              <span class="workflow-step__num">01</span>
+              <strong class="workflow-step__name">Invoice Receiving</strong>
+              <span class="workflow-step__days mono">3 days</span>
+            </li>
+            <li class="workflow-step">
+              <span class="workflow-step__num">02</span>
+              <strong class="workflow-step__name">Goods Verification</strong>
+              <span class="workflow-step__days mono">7 days</span>
+            </li>
+            <li class="workflow-step">
+              <span class="workflow-step__num">03</span>
+              <strong class="workflow-step__name">Accounts Verification</strong>
+              <span class="workflow-step__days mono">10 days</span>
+            </li>
+            <li class="workflow-step">
+              <span class="workflow-step__num">04</span>
+              <strong class="workflow-step__name">Approval Authority</strong>
+              <span class="workflow-step__days mono">10 days</span>
+            </li>
+            <li class="workflow-step">
+              <span class="workflow-step__num">05</span>
+              <strong class="workflow-step__name">Treasury &amp; Payment</strong>
+              <span class="workflow-step__days mono">15 days</span>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- Streamlined Portal Entry Points -->
+      <section id="entry-points" class="section-block">
+        <div class="container">
+          <div class="section-header">
+            <span class="eyebrow">ROLE-BASED WORKSPACES</span>
+            <h2 class="section-title">
+              Choose your <span class="font-serif-italic">workspace.</span>
+            </h2>
+          </div>
+
+          <div class="grid-3">
+            <article class="card portal-card">
+              <span class="role-pill">Vendor</span>
+              <h3>Submit &amp; Track</h3>
+              <p class="text-muted">File invoices, check pending totals, and see who holds each bill.</p>
+              <button type="button" class="btn btn-primary btn-sm" data-route="login" data-preset-role="vendor">
+                Vendor Sign In
+              </button>
+            </article>
+            <article class="card portal-card">
+              <span class="role-pill">Officer</span>
+              <h3>Process Your Desk</h3>
+              <p class="text-muted">Review assigned bills, approve handoffs, or record final payment.</p>
+              <button type="button" class="btn btn-secondary btn-sm" data-route="login" data-preset-role="officer">
+                Officer Sign In
+              </button>
+            </article>
+            <article class="card portal-card">
+              <span class="role-pill">Administrator</span>
+              <h3>Monitor Bottlenecks</h3>
+              <p class="text-muted">Spot overdue bills, desk averages, and active officer workload.</p>
+              <button type="button" class="btn btn-secondary btn-sm" data-route="login" data-preset-role="admin">
+                Admin Sign In
+              </button>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Compact Help Center FAQ Accordion -->
+      <section id="help-center" class="section-block">
+        <div class="container">
+          <div class="faq-layout">
+            <div class="faq-intro">
+              <span class="eyebrow">HELP CENTER</span>
+              <h2 class="section-title">
+                Common <span class="font-serif-italic">questions.</span>
+              </h2>
+              <div class="form-group" style="margin-top: 1.25rem;">
+                <label for="faq-search-input" class="sr-only">Search help questions</label>
+                <input
+                  type="search"
+                  id="faq-search-input"
+                  class="form-control"
+                  placeholder="Search questions (e.g. deadline, overdue, desks)..."
+                />
+              </div>
+              <p id="faq-empty-msg" class="text-muted" style="display: none; font-size: 0.85rem;">
+                No matching questions found.
+              </p>
+            </div>
+
+            <div class="faq-list" id="faq-list">
+              <div class="faq-item">
+                <button type="button" class="faq-trigger" aria-expanded="false" aria-controls="faq-a-1">
+                  <span>How do I submit an invoice?</span>
+                  <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                </button>
+                <div class="faq-panel" id="faq-a-1" role="region">
+                  <div class="faq-panel__inner">
+                    Register or sign in as a vendor, open your dashboard, select Submit Invoice, and enter the required details.
+                  </div>
+                </div>
+              </div>
+
+              <div class="faq-item">
+                <button type="button" class="faq-trigger" aria-expanded="false" aria-controls="faq-a-2">
+                  <span>How can I track my invoice?</span>
+                  <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                </button>
+                <div class="faq-panel" id="faq-a-2" role="region">
+                  <div class="faq-panel__inner">
+                    Sign in and open your invoice using its unique tracking ID or select it from your vendor dashboard.
+                  </div>
+                </div>
+              </div>
+
+              <div class="faq-item">
+                <button type="button" class="faq-trigger" aria-expanded="false" aria-controls="faq-a-3">
+                  <span>What are the five processing desks?</span>
+                  <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                </button>
+                <div class="faq-panel" id="faq-a-3" role="region">
+                  <div class="faq-panel__inner">
+                    Invoice Receiving, Goods Verification, Accounts Verification, Approval Authority, and Treasury and Payment.
+                  </div>
+                </div>
+              </div>
+
+              <div class="faq-item">
+                <button type="button" class="faq-trigger" aria-expanded="false" aria-controls="faq-a-4">
+                  <span>What is the payment deadline?</span>
+                  <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                </button>
+                <div class="faq-panel" id="faq-a-4" role="region">
+                  <div class="faq-panel__inner">
+                    The platform monitors the 45-day payment window specified in the challenge.
+                  </div>
+                </div>
+              </div>
+
+              <div class="faq-item">
+                <button type="button" class="faq-trigger" aria-expanded="false" aria-controls="faq-a-5">
+                  <span>How do I know which officer holds my invoice?</span>
+                  <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                </button>
+                <div class="faq-panel" id="faq-a-5" role="region">
+                  <div class="faq-panel__inner">
+                    The invoice tracking page displays the current processing desk, assigned officer, and holding duration.
+                  </div>
+                </div>
+              </div>
+
+              <div class="faq-item">
+                <button type="button" class="faq-trigger" aria-expanded="false" aria-controls="faq-a-6">
+                  <span>What happens when my invoice is overdue?</span>
+                  <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                </button>
+                <div class="faq-panel" id="faq-a-6" role="region">
+                  <div class="faq-panel__inner">
+                    The system highlights the delay and generates in-app warnings for relevant users.
+                  </div>
+                </div>
+              </div>
+
+              <div class="faq-item">
+                <button type="button" class="faq-trigger" aria-expanded="false" aria-controls="faq-a-7">
+                  <span>What does At Risk mean?</span>
+                  <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                </button>
+                <div class="faq-panel" id="faq-a-7" role="region">
+                  <div class="faq-panel__inner">
+                    The invoice is approaching its current desk deadline or overall payment deadline.
+                  </div>
+                </div>
+              </div>
+
+              <div class="faq-item">
+                <button type="button" class="faq-trigger" aria-expanded="false" aria-controls="faq-a-8">
+                  <span>What happens if my invoice is returned?</span>
+                  <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                </button>
+                <div class="faq-panel" id="faq-a-8" role="region">
+                  <div class="faq-panel__inner">
+                    The officer provides a correction reason. The vendor can review it and follow the available correction process.
+                  </div>
+                </div>
+              </div>
+
+              <div class="faq-item">
+                <button type="button" class="faq-trigger" aria-expanded="false" aria-controls="faq-a-9">
+                  <span>Does this platform transfer money?</span>
+                  <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                </button>
+                <div class="faq-panel" id="faq-a-9" role="region">
+                  <div class="faq-panel__inner">
+                    No. This prototype tracks invoice processing and records payment completion.
+                  </div>
+                </div>
+              </div>
+
+              <div class="faq-item">
+                <button type="button" class="faq-trigger" aria-expanded="false" aria-controls="faq-a-10">
+                  <span>Can I access my invoices from another device?</span>
+                  <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                </button>
+                <div class="faq-panel" id="faq-a-10" role="region">
+                  <div class="faq-panel__inner">
+                    Yes, when Firebase is configured, authenticated users can access their authorized invoice records across devices.
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-minimal">
+        <div class="brand-lockup">
+          <svg class="brand-logo" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="28" height="28" rx="4" stroke="currentColor" stroke-width="2.2" />
+            <path d="M8 11H24M8 16H19M8 21H14" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" />
+            <circle cx="22.5" cy="20.5" r="3.2" fill="var(--accent-primary)" stroke="currentColor" stroke-width="1.6" />
+          </svg>
+          <span>billtrace.</span>
+        </div>
+        <p class="text-muted" style="font-size: 0.85rem; margin: 0;">
+          Transparency at every desk. Confidence in every payment. Prototype records only; no real funds transferred.
+        </p>
+        <span id="footer-mode-indicator" class="mono text-muted" style="font-size: 0.8rem;"></span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ======================================================================
+       VIEW 2: AUTHENTICATION (FIREBASE AUTH + FICTIONAL DEMO ACCOUNTS)
+       ====================================================================== -->
+  <div id="view-login" class="view-section">
+    <header class="site-header">
+      <div class="container site-header__inner">
+        <a href="#landing" class="brand-lockup" data-route="landing">
+          <svg class="brand-logo" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="28" height="28" rx="4" stroke="currentColor" stroke-width="2.2" />
+            <path d="M8 11H24M8 16H19M8 21H14" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" />
+            <circle cx="22.5" cy="20.5" r="3.2" fill="var(--accent-primary)" stroke="currentColor" stroke-width="1.6" />
+          </svg>
+          <span>billtrace.</span>
+        </a>
+        <div class="header-actions">
+          <button type="button" class="btn-icon" data-theme-toggle aria-label="Toggle color theme"></button>
+          <button type="button" class="btn btn-secondary btn-sm" data-route="landing">Home</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="auth-layout">
+      <aside class="auth-editorial-panel">
+        <div>
+          <span class="eyebrow">ROLE-BASED ACCESS</span>
+          <h1 style="font-size: clamp(1.9rem, 3.4vw, 2.9rem); margin-top: 0.75rem;">
+            Transparency at every desk. <span class="font-serif-italic text-terracotta">Confidence</span> in every
+            payment.
+          </h1>
+          <p class="text-muted" style="max-width: 42ch; margin-top: 1rem;">
+            New registrations create a <strong>Vendor</strong> account automatically. Officer and Administrator
+            accounts are provisioned by an authorized administrator in Firestore.
+          </p>
+        </div>
+
+        <div id="auth-status-card" class="card card-compact" style="margin-top: 1.75rem; display: none;">
+          <span class="eyebrow">SERVICE STATUS</span>
+          <p id="auth-mode-notice" class="text-muted" style="font-size: 0.85rem; margin: 0.45rem 0 0;"></p>
+        </div>
+      </aside>
+
+      <main class="auth-form-panel">
+        <div class="auth-card">
+          <div class="card" style="margin-bottom: 1.25rem;">
+            <div class="preview-tabs" style="margin-bottom: 1rem;">
+              <button type="button" class="preview-tab is-active" id="tab-signin">Sign In</button>
+              <button type="button" class="preview-tab" id="tab-register">Vendor Sign Up</button>
+            </div>
+
+            <form id="auth-form" novalidate>
+              <div id="register-only-fields" style="display: none;">
+                <div class="form-group">
+                  <label class="form-label" for="auth-name">Full Name</label>
+                  <input type="text" id="auth-name" class="form-control" autocomplete="name" placeholder="e.g. Priya Sharma" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="auth-business">Business Name</label>
+                  <input type="text" id="auth-business" class="form-control" autocomplete="organization" placeholder="e.g. Narmada Solar Systems" />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="auth-email">Email Address</label>
+                <input type="email" id="auth-email" class="form-control" autocomplete="email" placeholder="name@example.com" required />
+              </div>
+
+              <div class="form-group">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <label class="form-label" for="auth-password">Password</label>
+                  <button type="button" class="link-btn" id="forgot-password-btn">Forgot password?</button>
+                </div>
+                <div class="password-wrap">
+                  <input
+                    type="password"
+                    id="auth-password"
+                    class="form-control"
+                    autocomplete="current-password"
+                    placeholder="Minimum 6 characters"
+                    required
+                  />
+                  <button
+                    type="button"
+                    class="password-toggle"
+                    id="toggle-password-btn"
+                    aria-label="Show password"
+                    aria-pressed="false"
+                  >
+                    Show
+                  </button>
+                </div>
+              </div>
+
+              <div id="auth-error" class="form-error" role="alert" style="margin-bottom: 0.75rem;"></div>
+              <div id="auth-success" class="form-success" role="status" style="margin-bottom: 0.75rem;"></div>
+
+              <button type="submit" id="auth-submit-btn" class="btn btn-primary" style="width: 100%;">
+                Sign In
+              </button>
+            </form>
+          </div>
+
+          <div class="card" id="demo-accounts-card">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;">
+              <span class="eyebrow">FICTIONAL DEMO ACCOUNTS</span>
+              <span class="demo-pill">Local Demo</span>
+            </div>
+            <p class="text-muted" style="font-size: 0.81rem; margin: 0.45rem 0 0.85rem;">
+              Simulated browser-local accounts for testing. Sign out before choosing another demo account.
+            </p>
+            <div id="demo-accounts-list"></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       VIEW 3: AUTHENTICATED ROLE DASHBOARD (VENDOR / OFFICER / ADMIN)
+       ====================================================================== -->
+  <div id="view-dashboard" class="view-section">
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <div class="app-shell">
+      <aside class="app-sidebar" id="app-sidebar" aria-label="Workspace sidebar">
+        <div>
+          <div class="sidebar-top-row">
+            <a href="#landing" class="brand-lockup" data-route="landing">
+              <svg class="brand-logo" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                <rect x="2" y="2" width="28" height="28" rx="4" stroke="currentColor" stroke-width="2.2" />
+                <path d="M8 11H24M8 16H19M8 21H14" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" />
+                <circle cx="22.5" cy="20.5" r="3.2" fill="var(--accent-primary)" stroke="currentColor" stroke-width="1.6" />
+              </svg>
+              <span>billtrace.</span>
+            </a>
+            <button type="button" class="btn-icon mobile-menu-btn" id="close-sidebar-btn" aria-label="Close sidebar">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M18 6L6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="sidebar-profile">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.4rem;">
+              <span class="role-pill" id="sidebar-user-role">Role</span>
+              <span class="demo-pill" id="sidebar-demo-pill" style="display: none;">Demo</span>
+            </div>
+            <div id="sidebar-user-name" class="sidebar-profile__name">—</div>
+            <div id="sidebar-user-sub" class="text-muted" style="font-size: 0.78rem;">—</div>
+          </div>
+
+          <nav class="sidebar-nav" id="sidebar-nav" aria-label="Dashboard sections"></nav>
+        </div>
+
+        <div class="sidebar-footer">
+          <button type="button" class="btn btn-secondary btn-sm" id="signout-btn" style="width: 100%;">
+            Sign Out
+          </button>
+        </div>
+      </aside>
+
+      <div class="app-main">
+        <header class="app-topbar">
+          <div class="topbar-left">
+            <button type="button" class="mobile-menu-btn" id="open-sidebar-btn" aria-label="Open workspace menu">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M3 6h18M3 12h18M3 18h18" />
+              </svg>
+            </button>
+            <div style="min-width: 0;">
+              <h1 id="topbar-title" class="topbar-title">Dashboard</h1>
+              <div id="topbar-subtitle" class="text-muted topbar-subtitle">Live invoice monitoring</div>
+            </div>
+          </div>
+
+          <div class="header-actions">
+            <button type="button" class="btn-icon" id="notif-toggle-btn" aria-label="Open notifications">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+              </svg>
+              <span class="notif-badge" id="notif-unread-badge" style="display: none;">0</span>
+            </button>
+            <button type="button" class="btn-icon" data-theme-toggle aria-label="Toggle color theme"></button>
+          </div>
+        </header>
+
+        <main class="app-content" id="dashboard-root"></main>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       VIEW 4: SIGNATURE FIVE-DESK TRACKING PAGE
+       ====================================================================== -->
+  <div id="view-track" class="view-section">
+    <header class="site-header">
+      <div class="container site-header__inner">
+        <a href="#landing" class="brand-lockup" data-route="landing">
+          <svg class="brand-logo" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="28" height="28" rx="4" stroke="currentColor" stroke-width="2.2" />
+            <path d="M8 11H24M8 16H19M8 21H14" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" />
+            <circle cx="22.5" cy="20.5" r="3.2" fill="var(--accent-primary)" stroke="currentColor" stroke-width="1.6" />
+          </svg>
+          <span>billtrace.</span>
+        </a>
+        <div class="header-actions">
+          <button type="button" class="btn-icon" data-theme-toggle aria-label="Toggle color theme"></button>
+          <button type="button" class="btn btn-secondary btn-sm" id="track-back-btn">Back</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container" style="padding-top: 1.75rem; padding-bottom: 4rem;">
+      <div class="card card-compact" style="margin-bottom: 1.5rem;">
+        <form id="track-search-form" class="filter-bar" style="margin-bottom: 0;">
+          <label for="track-search-input" class="form-label" style="margin: 0;">Tracking ID:</label>
+          <input
+            type="text"
+            id="track-search-input"
+            class="form-control mono"
+            placeholder="e.g. BT-2026-4705"
+            required
+          />
+          <button type="submit" class="btn btn-primary">Track Invoice</button>
+        </form>
+      </div>
+
+      <div id="track-root"></div>
+    </main>
+  </div>
+
+  <!-- ======================================================================
+       SHARED OVERLAYS: NOTIFICATIONS, MODALS, TOASTS
+       ====================================================================== -->
+  <aside id="notif-panel" class="notif-panel" aria-label="Notifications">
+    <div class="notif-panel__header">
+      <strong>In-App Notifications</strong>
+      <button type="button" class="btn btn-ghost btn-sm" id="notif-mark-all-btn">Mark all read</button>
+    </div>
+    <div id="notif-list"></div>
+  </aside>
+
+  <!-- Submit Invoice Modal (Vendor) -->
+  <div id="modal-submit-invoice" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="submit-modal-title">
+    <div class="modal-dialog">
+      <div class="card-header">
+        <div>
+          <span class="eyebrow">NEW SUBMISSION</span>
+          <h2 id="submit-modal-title" style="margin-top: 0.25rem;">Submit Vendor Invoice</h2>
+        </div>
+        <button type="button" class="btn-icon" data-close-modal="modal-submit-invoice" aria-label="Close modal">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="submit-invoice-form" novalidate>
+        <div class="grid-2" style="gap: 0.85rem;">
+          <div class="form-group">
+            <label class="form-label" for="inv-vendor-name">Vendor Contact Name</label>
+            <input type="text" id="inv-vendor-name" class="form-control" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="inv-business-name">Business Name</label>
+            <input type="text" id="inv-business-name" class="form-control" required />
+          </div>
+        </div>
+
+        <div class="grid-2" style="gap: 0.85rem;">
+          <div class="form-group">
+            <label class="form-label" for="inv-number">Invoice Number</label>
+            <input type="text" id="inv-number" class="form-control mono" placeholder="e.g. INV-2026-995" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="inv-amount">Amount (INR ₹)</label>
+            <input type="number" id="inv-amount" class="form-control" min="1" step="1" placeholder="e.g. 250000" required />
+          </div>
+        </div>
+
+        <div class="grid-2" style="gap: 0.85rem;">
+          <div class="form-group">
+            <label class="form-label" for="inv-department">Department</label>
+            <select id="inv-department" class="form-control" required></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="inv-po">Purchase Order Ref</label>
+            <input type="text" id="inv-po" class="form-control mono" placeholder="e.g. PO-PWD-2026-305" required />
+          </div>
+        </div>
+
+        <!-- Custom Department Field (Revealed when "Other" is selected) -->
+        <div class="form-group" id="custom-dept-group" style="display: none;">
+          <label class="form-label" for="inv-custom-department">Enter Department Name</label>
+          <input
+            type="text"
+            id="inv-custom-department"
+            class="form-control"
+            maxlength="100"
+            placeholder="e.g. Urban Transport Authority"
+          />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="inv-goods">Goods / Services Description</label>
+          <textarea id="inv-goods" class="form-control" placeholder="Describe supplied items and quantity..." required></textarea>
+        </div>
+
+        <div id="submit-invoice-error" class="form-error" role="alert" style="margin-bottom: 0.85rem;"></div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" data-close-modal="modal-submit-invoice">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="submit-invoice-btn">Submit Invoice</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Officer Action Modal -->
+  <div id="modal-officer-action" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="officer-modal-title">
+    <div class="modal-dialog">
+      <div class="card-header">
+        <div>
+          <span class="eyebrow" id="officer-modal-eyebrow">DESK ACTION</span>
+          <h2 id="officer-modal-title" style="margin-top: 0.25rem;">Process Invoice</h2>
+        </div>
+        <button type="button" class="btn-icon" data-close-modal="modal-officer-action" aria-label="Close modal">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div id="officer-modal-summary" class="card card-compact" style="background: var(--bg-page); margin-bottom: 1rem;"></div>
+
+      <form id="officer-action-form" novalidate>
+        <input type="hidden" id="officer-action-invoice-id" />
+        <input type="hidden" id="officer-action-type" />
+
+        <div class="form-group">
+          <label class="form-label" for="officer-action-remarks" id="officer-remarks-label">Remarks</label>
+          <textarea
+            id="officer-action-remarks"
+            class="form-control"
+            placeholder="Add verification notes, voucher number, or correction details..."
+          ></textarea>
+          <span class="form-hint" id="officer-remarks-hint"></span>
+        </div>
+
+        <div id="officer-action-error" class="form-error" role="alert" style="margin-bottom: 0.85rem;"></div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" data-close-modal="modal-officer-action">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="officer-action-submit-btn">Confirm</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+  <script type="module" src="script.js"></script>
+</body>
+</html>
