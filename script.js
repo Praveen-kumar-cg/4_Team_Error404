@@ -1689,3 +1689,2174 @@ async function handlePasswordReset(emailInput) {
     return false;
   }
 }
+
+/* ============================================================================
+   6. ROUTER, NAVBAR ACTIVE STATE, HERO PREVIEW & BOTTLENECK GRAPH
+   ============================================================================ */
+
+function navigateTo(viewName, options = {}) {
+  if (viewName === "dashboard" && !AppState.user) {
+    viewName = "login";
+  }
+
+  AppState.activeView = viewName;
+  if (options.trackingId) {
+    AppState.trackedInvoiceId = options.trackingId.trim().toUpperCase();
+  }
+  if (options.presetRole !== undefined) {
+    AppState.presetRole = options.presetRole;
+  }
+
+  document.querySelectorAll(".view-section").forEach((sec) => {
+    sec.classList.toggle("is-active", sec.id === `view-${viewName}`);
+  });
+
+  document.getElementById("landing-mobile-nav")?.classList.remove("is-open");
+  document.getElementById("landing-menu-btn")?.setAttribute("aria-expanded", "false");
+  document.getElementById("notif-panel")?.classList.remove("is-open");
+  closeSidebarMobile();
+
+  window.scrollTo({ top: 0, behavior: "instant" });
+  renderCurrentView();
+}
+
+function renderCurrentView() {
+  updateModeIndicators();
+  if (AppState.activeView === "landing") {
+    renderHeroPreview();
+    renderHomepageBottleneckGraph();
+  }
+  if (AppState.activeView === "login") renderDemoAccountsList();
+  if (AppState.activeView === "dashboard") renderDashboard();
+  if (AppState.activeView === "track") renderTrackingView();
+}
+
+function updateModeIndicators() {
+  const footerMode = document.getElementById("footer-mode-indicator");
+  const statusCard = document.getElementById("auth-status-card");
+  const authNotice = document.getElementById("auth-mode-notice");
+  const landingSigninBtn = document.getElementById("landing-signin-btn");
+
+  if (landingSigninBtn) {
+    if (AppState.user) {
+      landingSigninBtn.textContent = "Dashboard";
+      landingSigninBtn.dataset.route = "dashboard";
+    } else {
+      landingSigninBtn.textContent = "Sign In";
+      landingSigninBtn.dataset.route = "login";
+    }
+  }
+
+  if (AppState.firebaseReady) {
+    if (footerMode) footerMode.textContent = "Firebase Connected";
+    if (statusCard) statusCard.style.display = "none";
+  } else {
+    if (footerMode) footerMode.textContent = "Demo Mode Available";
+    if (statusCard && authNotice) {
+      statusCard.style.display = "block";
+      authNotice.textContent =
+        AppState.firebaseError ||
+        "Firebase Authentication is not connected yet. Add your Firebase project keys in script.js for live accounts, or use a local demo account.";
+    }
+  }
+}
+
+function setupNavbarScrollHighlight() {
+  const navLinks = document.querySelectorAll(".site-nav .nav-link[data-nav-section]");
+  const sections = ["delay-graph", "how-it-works", "entry-points", "help-center"]
+    .map((id) => document.getElementById(id))
+    .filter(Boolean);
+
+  if (!("IntersectionObserver" in window) || !sections.length) return;
+
+  const setActive = (id) => {
+    navLinks.forEach((link) => {
+      const match = link.dataset.navSection === id;
+      link.classList.toggle("is-active", match);
+      if (match) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    });
+  };
+
+  const observer = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) setActive(entry.target.id);
+      });
+    },
+    { rootMargin: "-35% 0px -55% 0px" }
+  );
+
+  sections.forEach((sec) => observer.observe(sec));
+}
+
+function getHeroSampleInvoice() {
+  const source =
+    AppState.mode === "demo" && AppState.invoices.length ? AppState.invoices : AppState.publicSamples;
+  return source[AppState.heroSampleIndex] || source[0];
+}
+
+function renderHeroPreview() {
+  const inv = getHeroSampleInvoice();
+  const m = evaluateInvoiceMetrics(inv);
+  const bodyEl = document.getElementById("hero-preview-body");
+  if (!bodyEl) return;
+
+  document.querySelectorAll("[data-hero-sample]").forEach((btn) => {
+    btn.classList.toggle("is-active", Number(btn.dataset.heroSample) === AppState.heroSampleIndex);
+  });
+
+  const miniStagesHtml = WORKFLOW_CONFIG.DESKS.map((d) => {
+    const isDone = m.isPaid || d.index < inv.currentDeskIndex;
+    const isCurrent = !m.isPaid && d.index === inv.currentDeskIndex;
+    const cls = isCurrent ? "is-current" : isDone ? "is-done" : "";
+    return `
+      <div class="mini-stage ${cls}">
+        <div>D${d.index}</div>
+        <div style="font-size: 0.68rem;">${escapeHtml(d.name.split(" ")[0])}</div>
+      </div>
+    `;
+  }).join("");
+
+  const deadlineText = m.isPaid
+    ? `Paid in ${m.overallElapsedDays}d`
+    : m.isOverallOverdue
+      ? `${m.overallOverdueLabel} overdue`
+      : `${m.overallRemainingDays}d left of 45d`;
+
+  bodyEl.innerHTML = `
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+      <div class="mono" style="font-weight: 800; font-size: 1.15rem;">${escapeHtml(inv.trackingId)}</div>
+      <span class="badge ${m.badgeClass}"><span class="badge-dot"></span>${escapeHtml(m.status)}</span>
+    </div>
+
+    <div class="divider-line"></div>
+
+    <div class="grid-2" style="gap: 0.9rem; font-size: 0.88rem;">
+      <div>
+        <div class="stat-label" style="font-size: 0.68rem;">Current Desk</div>
+        <strong>Desk ${inv.currentDeskIndex}: ${escapeHtml(inv.currentDeskName)}</strong>
+      </div>
+      <div>
+        <div class="stat-label" style="font-size: 0.68rem;">Responsible Officer</div>
+        <strong>${escapeHtml(inv.currentOfficerName)}</strong>
+      </div>
+      <div>
+        <div class="stat-label" style="font-size: 0.68rem;">Holding Duration</div>
+        <strong>${m.deskHoldingDays}d</strong> <span class="text-muted">(limit ${m.deskAllowedDays}d)</span>
+      </div>
+      <div>
+        <div class="stat-label" style="font-size: 0.68rem;">Payment Deadline</div>
+        <strong class="${m.isOverallOverdue ? "text-terracotta" : ""}">${escapeHtml(deadlineText)}</strong>
+      </div>
+    </div>
+
+    <div class="mini-stages" aria-label="Five-stage progress indicator">${miniStagesHtml}</div>
+
+    <div style="display: flex; justify-content: flex-end; margin-top: 0.5rem;">
+      <button type="button" class="btn btn-ghost btn-sm" data-open-track="${escapeHtml(inv.trackingId)}">
+        View full details &rarr;
+      </button>
+    </div>
+  `;
+}
+
+function renderHomepageBottleneckGraph() {
+  const inv = getHeroSampleInvoice();
+  const m = evaluateInvoiceMetrics(inv);
+  const chartEl = document.getElementById("bottleneck-chart");
+  const calloutEl = document.getElementById("bottleneck-callout");
+  const labelEl = document.getElementById("bottleneck-invoice-label");
+  const inspectBtn = document.getElementById("bottleneck-inspect-btn");
+  if (!chartEl || !calloutEl) return;
+
+  if (labelEl) labelEl.textContent = `${inv.trackingId} · ${formatINR(inv.amount)}`;
+  if (inspectBtn) inspectBtn.setAttribute("data-open-track", inv.trackingId);
+
+  const rows = WORKFLOW_CONFIG.DESKS.map((desk) => {
+    const stage = (inv.stages || []).find((s) => s.deskIndex === desk.index);
+    let actualDays = 0;
+    let stateLabel = "Upcoming";
+
+    if (stage) {
+      if (stage.departedAt != null && stage.actualDays != null) {
+        actualDays = Number(stage.actualDays);
+        stateLabel = "Completed";
+      } else if (!m.isPaid && Number(inv.currentDeskIndex) === desk.index) {
+        actualDays = m.deskHoldingDays;
+        stateLabel = "Active";
+      }
+    }
+
+    const excessDays = Math.max(0, actualDays - desk.allowedDays);
+    return {
+      desk,
+      allowedDays: desk.allowedDays,
+      actualDays,
+      excessDays,
+      isDelayed: excessDays > 0,
+      stateLabel
+    };
+  });
+
+  const maxScale = Math.max(15, ...rows.map((r) => Math.max(r.allowedDays, r.actualDays)));
+  const worst = [...rows].sort((a, b) => b.excessDays - a.excessDays)[0];
+
+  if (worst && worst.excessDays > 0) {
+    calloutEl.className = "bottleneck-callout";
+    calloutEl.innerHTML = `
+      <div class="stat-label" style="font-size: 0.68rem;">Largest Bottleneck</div>
+      <div style="font-weight: 700; font-size: 1rem; margin-top: 0.2rem;">
+        ${escapeHtml(worst.desk.name)} &mdash;
+        <span class="text-terracotta">+${worst.excessDays} day(s) over limit</span>
+      </div>
+      <div class="text-muted" style="font-size: 0.82rem; margin-top: 0.15rem;">
+        Took ${worst.actualDays} days against a ${worst.allowedDays}-day prototype allowance.
+      </div>
+    `;
+  } else {
+    calloutEl.className = "bottleneck-callout bottleneck-callout--ok";
+    calloutEl.innerHTML = `
+      <div class="stat-label" style="font-size: 0.68rem;">Bottleneck Check</div>
+      <div style="font-weight: 700; font-size: 1rem; margin-top: 0.2rem;">No desk delays on this invoice</div>
+      <div class="text-muted" style="font-size: 0.82rem; margin-top: 0.15rem;">
+        Every completed and active desk is currently within its allowed processing limit.
+      </div>
+    `;
+  }
+
+  chartEl.innerHTML = rows
+    .map((r) => {
+      const allowedPct = Math.max(4, Math.round((r.allowedDays / maxScale) * 100));
+      const actualPct = r.actualDays > 0 ? Math.max(4, Math.round((r.actualDays / maxScale) * 100)) : 0;
+      const barClass = r.isDelayed ? "bchart-bar--delay" : "bchart-bar--ok";
+      const valText =
+        r.stateLabel === "Upcoming"
+          ? `<span class="text-muted">Pending</span>`
+          : r.isDelayed
+            ? `<strong class="text-terracotta">${r.actualDays}d</strong> <span class="text-muted">(+${r.excessDays}d)</span>`
+            : `<strong>${r.actualDays}d</strong>`;
+
+      return `
+        <div class="bchart-row">
+          <div class="bchart-label">
+            <strong>D${r.desk.index}: ${escapeHtml(r.desk.name)}</strong>
+            <div class="text-muted" style="font-size: 0.72rem;">${escapeHtml(r.stateLabel)}</div>
+          </div>
+          <div class="bchart-tracks">
+            <div class="bchart-bar-wrap" title="Allowed: ${r.allowedDays} days">
+              <div class="bchart-bar bchart-bar--allowed" style="width: ${allowedPct}%;"></div>
+            </div>
+            <div class="bchart-bar-wrap" title="Actual: ${r.actualDays} days">
+              <div class="bchart-bar ${barClass}" style="width: ${actualPct}%;"></div>
+            </div>
+          </div>
+          <div class="bchart-values mono">
+            <div class="text-muted">${r.allowedDays}d limit</div>
+            <div>${valText}</div>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+function renderDemoAccountsList() {
+  const container = document.getElementById("demo-accounts-list");
+  if (!container) return;
+
+  container.innerHTML = DEMO_USERS.map((u) => {
+    const meta =
+      u.role === "officer"
+        ? `Desk ${u.deskIndex} — ${u.deskName}`
+        : u.role === "vendor"
+          ? u.businessName
+          : "Oversight & Bottleneck Analytics";
+    const highlight = AppState.presetRole && AppState.presetRole === u.role ? "is-highlighted" : "";
+    return `
+      <button type="button" class="demo-account-btn ${highlight}" data-demo-login="${escapeHtml(u.uid)}">
+        <div>
+          <div style="font-weight: 700; font-size: 0.9rem;">${escapeHtml(u.name)}</div>
+          <div class="text-muted" style="font-size: 0.78rem;">${escapeHtml(meta)}</div>
+        </div>
+        <span class="role-pill">${escapeHtml(u.role)}</span>
+      </button>
+    `;
+  }).join("");
+}
+
+/* ============================================================================
+   7. ROLE-BASED DASHBOARDS + INVOICE CONNECT MESSAGING
+   ============================================================================ */
+
+function renderDashboard() {
+  const user = AppState.user;
+  if (!user) return;
+
+  document.getElementById("sidebar-user-role").textContent = user.role;
+  document.getElementById("sidebar-user-name").textContent = user.name;
+  document.getElementById("sidebar-user-sub").textContent =
+    user.role === "officer"
+      ? `Desk ${user.deskIndex}: ${user.deskName}`
+      : user.businessName || user.email;
+
+  const demoPill = document.getElementById("sidebar-demo-pill");
+  if (demoPill) {
+    demoPill.style.display = AppState.mode === "demo" ? "inline-flex" : "none";
+  }
+
+  const navEl = document.getElementById("sidebar-nav");
+  const tabs =
+    user.role === "vendor"
+      ? [
+          { id: "overview", label: "My Invoices" },
+          { id: "submit", label: "+ Submit Invoice" },
+          { id: "messages", label: "Messages", icon: CHAT_ICON },
+          { id: "profile", label: "My Profile" },
+          { id: "settings", label: "Settings" }
+        ]
+      : user.role === "officer"
+        ? [
+            { id: "overview", label: `Desk ${user.deskIndex} Queue` },
+            { id: "messages", label: "Messages", icon: CHAT_ICON },
+            { id: "all", label: "All Invoices" }
+          ]
+        : [
+            { id: "overview", label: "Analytics" },
+            { id: "all", label: "All Invoices" }
+          ];
+
+  navEl.innerHTML = tabs
+    .map(
+      (t) => `
+      <button type="button" class="sidebar-link ${AppState.dashboardTab === t.id ? "is-active" : ""}" data-dash-tab="${t.id}">
+        <span class="sidebar-link__label">${t.icon || ""}${escapeHtml(t.label)}</span>
+      </button>
+    `
+    )
+    .join("");
+
+  const root = document.getElementById("dashboard-root");
+  if (user.role === "vendor") {
+    if (AppState.dashboardTab === "messages") {
+      document.getElementById("topbar-title").textContent = "Invoice Connect";
+      document.getElementById("topbar-subtitle").textContent = "Browser-local demonstration messaging with desk officers";
+      renderInvoiceConnectView(root, user);
+    } else if (AppState.dashboardTab === "profile") {
+      document.getElementById("topbar-title").textContent = "My Profile";
+      document.getElementById("topbar-subtitle").textContent = "Vendor account & business information";
+      renderVendorProfile(root, user);
+    } else if (AppState.dashboardTab === "settings") {
+      document.getElementById("topbar-title").textContent = "Settings";
+      document.getElementById("topbar-subtitle").textContent = "Appearance, notifications & account security";
+      renderVendorSettings(root, user);
+    } else {
+      document.getElementById("topbar-title").textContent = "Vendor Dashboard";
+      document.getElementById("topbar-subtitle").textContent = user.businessName || "Your submitted invoices";
+      renderVendorDashboard(root, user);
+    }
+  } else if (user.role === "officer") {
+    if (AppState.dashboardTab === "messages") {
+      document.getElementById("topbar-title").textContent = "Invoice Connect";
+      document.getElementById("topbar-subtitle").textContent = `Desk ${user.deskIndex} vendor inquiries (Local Demo)`;
+      renderInvoiceConnectView(root, user);
+    } else {
+      document.getElementById("topbar-title").textContent = `Desk ${user.deskIndex}: ${user.deskName}`;
+      document.getElementById("topbar-subtitle").textContent = `Officer Queue · ${user.name}`;
+      renderOfficerDashboard(root, user);
+    }
+  } else {
+    document.getElementById("topbar-title").textContent =
+      AppState.dashboardTab === "all" ? "Admin · All Invoices" : "Admin Oversight";
+    document.getElementById("topbar-subtitle").textContent = "Computed directly from live invoice records";
+    renderAdminDashboard(root);
+  }
+}
+
+/* --- INVOICE CONNECT VIEW (VENDOR & OFFICER SHARED LOCALSTORAGE CHAT) --- */
+function renderInvoiceConnectView(root, user) {
+  // Relevant unpaid invoices for messaging
+  const eligibleInvoices =
+    user.role === "vendor"
+      ? AppState.invoices.filter((inv) => inv.vendorId === user.uid && !inv.paidAt)
+      : AppState.invoices.filter(
+          (inv) => !inv.paidAt && Number(inv.currentDeskIndex) === Number(user.deskIndex)
+        );
+
+  if (!eligibleInvoices.length) {
+    root.innerHTML = `
+      <div class="connect-notice">
+        <span><strong>Invoice Connect (Demo Messaging):</strong> Messages are saved locally in this browser only.</span>
+        <button type="button" class="btn btn-secondary btn-sm" data-dash-tab="overview">Back to Invoices</button>
+      </div>
+      <div class="card empty-state">
+        <h2>No Active Unpaid Conversations</h2>
+        <p class="text-muted">
+          ${
+            user.role === "vendor"
+              ? "Submit an invoice to start messaging its assigned desk officer."
+              : `No unpaid invoices are currently assigned to Desk ${user.deskIndex}.`
+          }
+        </p>
+      </div>
+    `;
+    return;
+  }
+
+  // Default to the active selected invoice, or prioritize an Overdue invoice
+  let activeInvoice = eligibleInvoices.find((i) => i.trackingId === AppState.activeChatInvoiceId);
+  if (!activeInvoice) {
+    const overdueFirst = eligibleInvoices.find((i) => evaluateInvoiceMetrics(i).status === "Overdue");
+    activeInvoice = overdueFirst || eligibleInvoices[0];
+    AppState.activeChatInvoiceId = activeInvoice.trackingId;
+  }
+
+  const activeMetrics = evaluateInvoiceMetrics(activeInvoice);
+  const messages = getConversationMessages(activeInvoice);
+
+  const peerName = user.role === "vendor" ? activeInvoice.currentOfficerName : activeInvoice.vendorName;
+  const peerSubtitle =
+    user.role === "vendor"
+      ? `Desk ${activeInvoice.currentDeskIndex}: ${activeInvoice.currentDeskName}`
+      : `${activeInvoice.businessName} · Vendor`;
+
+  const threadsHtml = eligibleInvoices
+    .map((inv) => {
+      const m = evaluateInvoiceMetrics(inv);
+      const threadMsgs = getConversationMessages(inv);
+      const lastMsg = threadMsgs[threadMsgs.length - 1];
+      const isSelected = inv.trackingId === activeInvoice.trackingId;
+      const titleName = user.role === "vendor" ? inv.currentOfficerName : inv.vendorName;
+
+      return `
+        <button type="button" class="connect-thread-item ${isSelected ? "is-active" : ""}" data-connect-select="${escapeHtml(inv.trackingId)}">
+          <div class="connect-thread-item__top">
+            <strong class="mono" style="font-size: 0.84rem;">${escapeHtml(inv.trackingId)}</strong>
+            <span class="badge ${m.badgeClass}" style="font-size: 0.68rem; padding: 0.14rem 0.45rem;">${escapeHtml(m.status)}</span>
+          </div>
+          <div style="font-size: 0.83rem; font-weight: 600;">${escapeHtml(titleName)}</div>
+          <div class="text-muted" style="font-size: 0.74rem;">D${inv.currentDeskIndex}: ${escapeHtml(inv.currentDeskName)} · ${m.deskHoldingDays}d held</div>
+          <div class="connect-thread-item__preview">
+            ${lastMsg ? escapeHtml(lastMsg.text) : "No messages yet — start conversation"}
+          </div>
+        </button>
+      `;
+    })
+    .join("");
+
+  const messagesHtml = messages.length
+    ? messages
+        .map((msg) => {
+          const isOutgoing = msg.senderRole === user.role && !msg.isSimulated;
+          const rowClass = isOutgoing
+            ? "chat-row--outgoing"
+            : msg.isSimulated
+              ? "chat-row--incoming chat-row--simulated"
+              : "chat-row--incoming";
+
+          return `
+            <div class="chat-row ${rowClass}">
+              <div class="chat-bubble">${escapeHtml(msg.text)}</div>
+              <div class="chat-meta">
+                <span>${escapeHtml(msg.senderName)}</span>
+                ${msg.isSimulated ? `<span class="chat-sim-tag">Simulated Demo Reply</span>` : ""}
+                <span class="mono">${formatChatTime(msg.timestamp)}</span>
+              </div>
+            </div>
+          `;
+        })
+        .join("")
+    : `<div class="empty-state" style="margin: auto; max-width: 380px;">
+         No messages yet for <strong class="mono">${escapeHtml(activeInvoice.trackingId)}</strong>.
+         ${user.role === "vendor" ? "Pick a quick message below or write a note to the assigned officer." : "Send a demo reply to the vendor below."}
+       </div>`;
+
+  const quickRepliesHtml =
+    user.role === "vendor"
+      ? `<div class="connect-quick-replies" aria-label="Quick message options">
+           ${QUICK_MESSAGES.map(
+             (q) =>
+               `<button type="button" class="quick-chip" data-quick-msg="${escapeHtml(q)}">${escapeHtml(q)}</button>`
+           ).join("")}
+         </div>`
+      : "";
+
+  root.innerHTML = `
+    <div class="connect-notice">
+      <span>
+        <strong>Invoice Connect · Local Demo Messaging:</strong> Conversations are saved in this browser's
+        <span class="mono">localStorage</span> only. Messages are not delivered to real government officers or synced across devices.
+      </span>
+      <span class="demo-pill">Demo Messaging</span>
+    </div>
+
+    <div class="connect-shell ${AppState.mobileChatOpen ? "is-mobile-chat-open" : ""}" id="connect-shell">
+      <aside class="connect-list" aria-label="Invoice conversations">
+        <div class="connect-list__header">
+          <strong>Conversations (${eligibleInvoices.length})</strong>
+          <button type="button" class="btn btn-ghost btn-sm" data-dash-tab="overview">Back</button>
+        </div>
+        <div class="connect-list__items">${threadsHtml}</div>
+      </aside>
+
+      <section class="connect-chat" aria-label="Active invoice conversation">
+        <header class="connect-chat__header">
+          <div class="connect-chat__peer">
+            <button type="button" class="btn-icon connect-back-mobile" id="connect-mobile-back" aria-label="Back to conversation list">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M15 18l-6-6 6-6" />
+              </svg>
+            </button>
+            <div class="avatar-circle avatar-circle--sm" aria-hidden="true">${escapeHtml(getInitials(peerName))}</div>
+            <div style="min-width: 0;">
+              <div style="font-weight: 700; font-size: 0.95rem;">${escapeHtml(peerName)}</div>
+              <div class="text-muted" style="font-size: 0.78rem;">${escapeHtml(peerSubtitle)}</div>
+            </div>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" data-open-track="${escapeHtml(activeInvoice.trackingId)}">
+              Track <span class="mono">${escapeHtml(activeInvoice.trackingId)}</span>
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm" data-dash-tab="overview">Close</button>
+          </div>
+        </header>
+
+        <div class="connect-context-bar">
+          <span>Invoice: <strong class="mono">${escapeHtml(activeInvoice.trackingId)}</strong></span>
+          <span>Dept: <strong>${escapeHtml(activeInvoice.department)}</strong></span>
+          <span>Holding: <strong>${activeMetrics.deskHoldingDays}d / ${activeMetrics.deskAllowedDays}d</strong></span>
+          <span class="badge ${activeMetrics.badgeClass}" style="font-size: 0.7rem; padding: 0.14rem 0.48rem;">
+            <span class="badge-dot"></span>${escapeHtml(activeMetrics.status)}
+          </span>
+        </div>
+
+        <div class="connect-messages" id="connect-messages-box" aria-live="polite">
+          ${messagesHtml}
+        </div>
+
+        ${quickRepliesHtml}
+
+        <form id="connect-composer-form" class="connect-composer" novalidate>
+          <label for="connect-message-input" class="sr-only">Type a message</label>
+          <input
+            type="text"
+            id="connect-message-input"
+            class="form-control"
+            placeholder="Write a message regarding ${escapeHtml(activeInvoice.trackingId)}..."
+            autocomplete="off"
+            required
+          />
+          <button type="submit" class="btn btn-primary">Send</button>
+        </form>
+      </section>
+    </div>
+  `;
+
+  scrollChatToLatest();
+}
+
+function handleSendConnectMessage(rawText) {
+  const text = (rawText || "").trim();
+  if (!text) {
+    showToast("Please type a message before sending.", "warn");
+    return;
+  }
+
+  const user = AppState.user;
+  const inv = AppState.invoices.find((i) => i.trackingId === AppState.activeChatInvoiceId);
+  if (!user || !inv || inv.paidAt) return;
+
+  const newMsg = {
+    id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    senderRole: user.role,
+    senderId: user.uid,
+    senderName: user.name,
+    text,
+    timestamp: new Date().toISOString(),
+    isSimulated: false
+  };
+
+  appendConnectMessage(inv, newMsg);
+  renderDashboard();
+  scrollChatToLatest();
+  showToast("Demo message saved locally.");
+
+  // Optional 2-second simulated demo acknowledgment when vendor sends a message
+  if (user.role === "vendor") {
+    const targetInvoiceSnapshot = {
+      trackingId: inv.trackingId,
+      vendorId: inv.vendorId,
+      currentOfficerId: inv.currentOfficerId
+    };
+
+    setTimeout(() => {
+      const ackMsg = {
+        id: `ack-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        senderRole: "system",
+        senderId: "demo-bot",
+        senderName: "Invoice Connect (Automated)",
+        text: "Demo acknowledgment: Your request for an invoice update has been recorded.",
+        timestamp: new Date().toISOString(),
+        isSimulated: true
+      };
+      appendConnectMessage(targetInvoiceSnapshot, ackMsg);
+      if (
+        AppState.activeView === "dashboard" &&
+        AppState.dashboardTab === "messages" &&
+        AppState.activeChatInvoiceId === targetInvoiceSnapshot.trackingId
+      ) {
+        renderDashboard();
+        scrollChatToLatest();
+      }
+    }, 2000);
+  }
+}
+
+/* --- VENDOR DASHBOARD --- */
+function renderVendorDashboard(root, user) {
+  const mine = AppState.invoices.filter((i) => i.vendorId === user.uid);
+  const evaluated = mine.map((inv) => ({ inv, m: evaluateInvoiceMetrics(inv) }));
+
+  const pendingAmount = evaluated
+    .filter(({ m }) => !m.isPaid)
+    .reduce((sum, { inv }) => sum + Number(inv.amount || 0), 0);
+  const warningCount = evaluated.filter(({ m }) => m.status === "At Risk" || m.status === "Overdue").length;
+  const paidCount = evaluated.filter(({ m }) => m.isPaid).length;
+
+  const filtered = evaluated.filter(({ inv, m }) => {
+    const q = AppState.searchQuery.toLowerCase();
+    const matchesQ =
+      !q ||
+      inv.trackingId.toLowerCase().includes(q) ||
+      inv.invoiceNumber.toLowerCase().includes(q) ||
+      inv.department.toLowerCase().includes(q) ||
+      inv.currentOfficerName.toLowerCase().includes(q);
+    const matchesStatus = AppState.statusFilter === "ALL" || m.status === AppState.statusFilter;
+    return matchesQ && matchesStatus;
+  });
+
+  root.innerHTML = `
+    <div class="grid-4" style="margin-bottom: 1.25rem;">
+      <div class="card stat-card">
+        <span class="stat-label">Pending Payments</span>
+        <span class="stat-value">${formatINR(pendingAmount)}</span>
+        <span class="stat-meta">${mine.length - paidCount} open invoice(s)</span>
+      </div>
+      <div class="card stat-card">
+        <span class="stat-label">Deadline Warnings</span>
+        <span class="stat-value text-terracotta">${warningCount}</span>
+        <span class="stat-meta">At risk or overdue</span>
+      </div>
+      <div class="card stat-card">
+        <span class="stat-label">Completed Payments</span>
+        <span class="stat-value">${paidCount}</span>
+        <span class="stat-meta">Paid by Treasury</span>
+      </div>
+      <div class="card stat-card">
+        <span class="stat-label">Total Submitted</span>
+        <span class="stat-value">${mine.length}</span>
+        <span class="stat-meta">All-time records</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2>My Invoices</h2>
+        <button type="button" class="btn btn-primary btn-sm" id="open-submit-modal-btn">+ Submit Invoice</button>
+      </div>
+
+      ${renderFilterBarHtml()}
+
+      ${
+        filtered.length === 0
+          ? `<div class="empty-state">No invoices match your search or filter.</div>`
+          : `<div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Invoice</th>
+                    <th>Department</th>
+                    <th>Amount</th>
+                    <th>Current Holder</th>
+                    <th>Holding / Deadline</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${filtered
+                    .map(({ inv, m }) => {
+                      const isPriority = m.status === "At Risk" || m.status === "Overdue";
+                      return `
+                      <tr>
+                        <td data-label="Invoice">
+                          <div class="mono" style="font-weight: 700;">${escapeHtml(inv.trackingId)}</div>
+                          <div class="text-muted" style="font-size: 0.76rem;">${escapeHtml(inv.invoiceNumber)}</div>
+                        </td>
+                        <td data-label="Department">${escapeHtml(inv.department)}</td>
+                        <td data-label="Amount"><strong>${formatINR(inv.amount)}</strong></td>
+                        <td data-label="Current Holder">
+                          <div><strong>${escapeHtml(inv.currentOfficerName)}</strong></div>
+                          <div class="text-muted" style="font-size: 0.76rem;">D${inv.currentDeskIndex}: ${escapeHtml(inv.currentDeskName)}</div>
+                        </td>
+                        <td data-label="Holding / Deadline">
+                          <div>${m.deskHoldingDays}d at desk</div>
+                          <div class="text-muted" style="font-size: 0.76rem;">
+                            ${
+                              m.isPaid
+                                ? `Paid in ${m.overallElapsedDays}d`
+                                : m.isOverallOverdue
+                                  ? `<span class="text-terracotta">${m.overallOverdueLabel} overdue</span>`
+                                  : `${m.overallRemainingDays}d left`
+                            }
+                          </div>
+                        </td>
+                        <td data-label="Status"><span class="badge ${m.badgeClass}"><span class="badge-dot"></span>${escapeHtml(m.status)}</span></td>
+                        <td data-label="Action">
+                          <div style="display: flex; gap: 0.4rem; justify-content: flex-end; flex-wrap: wrap;">
+                            <button type="button" class="btn btn-secondary btn-sm" data-open-track="${escapeHtml(inv.trackingId)}">Details</button>
+                            ${
+                              !m.isPaid
+                                ? `<button type="button" class="btn btn-sm ${isPriority ? "btn-msg-priority" : "btn-secondary"}" data-message-officer="${escapeHtml(inv.trackingId)}">Message Officer</button>`
+                                : ""
+                            }
+                            ${
+                              inv.isReturned
+                                ? `<button type="button" class="btn btn-primary btn-sm" data-resubmit-invoice="${escapeHtml(inv.id)}">Resubmit</button>`
+                                : ""
+                            }
+                          </div>
+                        </td>
+                      </tr>
+                    `;
+                    })
+                    .join("")}
+                </tbody>
+              </table>
+            </div>`
+      }
+    </div>
+  `;
+}
+
+/* --- VENDOR MY PROFILE PAGE --- */
+function renderVendorProfile(root, user) {
+  const editing = AppState.isEditingProfile;
+  const ro = editing ? "" : "readonly";
+
+  root.innerHTML = `
+    <div class="card" style="max-width: 760px;">
+      <div class="card-header">
+        <div class="profile-header">
+          <div class="avatar-circle" aria-hidden="true">${escapeHtml(getInitials(user.name))}</div>
+          <div>
+            <h2 style="margin-bottom: 0.25rem;">${escapeHtml(user.name)}</h2>
+            <div class="text-muted" style="font-size: 0.88rem;">${escapeHtml(user.businessName || "Vendor Account")}</div>
+            <div style="display: flex; gap: 0.45rem; margin-top: 0.4rem; flex-wrap: wrap;">
+              <span class="role-pill">${escapeHtml(user.role)}</span>
+              ${user.createdAt ? `<span class="text-muted" style="font-size: 0.78rem;">Member since ${formatShortDate(user.createdAt)}</span>` : ""}
+            </div>
+          </div>
+        </div>
+
+        ${
+          !editing
+            ? `<button type="button" class="btn btn-primary btn-sm" id="edit-profile-btn">Edit Profile</button>`
+            : ""
+        }
+      </div>
+
+      <div class="divider-line"></div>
+
+      <form id="vendor-profile-form" novalidate>
+        <div class="grid-2" style="gap: 0.9rem;">
+          <div class="form-group">
+            <label class="form-label" for="prof-name">Full Name</label>
+            <input type="text" id="prof-name" class="form-control" value="${escapeHtml(user.name)}" ${ro} required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="prof-business">Business Name</label>
+            <input type="text" id="prof-business" class="form-control" value="${escapeHtml(user.businessName || "")}" ${ro} required />
+          </div>
+        </div>
+
+        <div class="grid-2" style="gap: 0.9rem;">
+          <div class="form-group">
+            <label class="form-label" for="prof-email">Registered Email</label>
+            <input type="email" id="prof-email" class="form-control" value="${escapeHtml(user.email || "")}" disabled />
+            <span class="form-hint">Email changes require Firebase re-verification.</span>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="prof-role">Account Role</label>
+            <input type="text" id="prof-role" class="form-control" value="${escapeHtml(user.role.toUpperCase())}" disabled />
+          </div>
+        </div>
+
+        <div class="grid-2" style="gap: 0.9rem;">
+          <div class="form-group">
+            <label class="form-label" for="prof-phone">Phone Number (Optional)</label>
+            <input type="tel" id="prof-phone" class="form-control" value="${escapeHtml(user.phone || "")}" placeholder="+91 98765 43210" ${ro} />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="prof-gstin">GSTIN (Optional)</label>
+            <input type="text" id="prof-gstin" class="form-control mono" maxlength="15" value="${escapeHtml(user.gstin || "")}" placeholder="e.g. 24AABCK1234F1Z5" ${ro} />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="prof-address">Business Address (Optional)</label>
+          <textarea id="prof-address" class="form-control" placeholder="Street, City, State, PIN" ${ro}>${escapeHtml(user.address || "")}</textarea>
+        </div>
+
+        <div id="profile-error" class="form-error" role="alert" style="margin-bottom: 0.75rem;"></div>
+
+        ${
+          editing
+            ? `<div class="modal-actions">
+                 <button type="button" class="btn btn-secondary" id="cancel-profile-btn">Cancel</button>
+                 <button type="submit" class="btn btn-primary">Save Changes</button>
+               </div>`
+            : ""
+        }
+      </form>
+    </div>
+  `;
+}
+
+/* --- VENDOR SETTINGS PAGE --- */
+function renderVendorSettings(root, user) {
+  const currentPref = getThemePreference();
+  const prefs = {
+    notifyDeskUpdates: true,
+    notifyPayment: true,
+    ...(user.preferences || {})
+  };
+
+  root.innerHTML = `
+    <div style="display: flex; flex-direction: column; gap: 1.25rem; max-width: 760px;">
+      <section class="card">
+        <span class="eyebrow">APPEARANCE</span>
+        <h2 style="margin-top: 0.25rem;">Theme Preference</h2>
+        <p class="text-muted" style="font-size: 0.85rem; margin-bottom: 1rem;">
+          Choose how BillTrace looks on this device and across your account.
+        </p>
+        <div class="theme-option-grid" role="radiogroup" aria-label="Theme preference">
+          <button type="button" class="theme-option ${currentPref === "light" ? "is-active" : ""}" data-set-theme="light">
+            Light Mode
+          </button>
+          <button type="button" class="theme-option ${currentPref === "dark" ? "is-active" : ""}" data-set-theme="dark">
+            Dark Mode
+          </button>
+          <button type="button" class="theme-option ${currentPref === "system" ? "is-active" : ""}" data-set-theme="system">
+            System Theme
+          </button>
+        </div>
+      </section>
+
+      <section class="card">
+        <span class="eyebrow">NOTIFICATIONS</span>
+        <h2 style="margin-top: 0.25rem;">In-App Notification Preferences</h2>
+
+        <div class="toggle-row">
+          <div>
+            <strong>Critical Deadline &amp; Overdue Warnings</strong>
+            <div class="text-muted" style="font-size: 0.8rem;">
+              Always active so approaching deadlines and overdue bills are never missed.
+            </div>
+          </div>
+          <input type="checkbox" checked disabled aria-label="Critical deadline warnings always active" />
+        </div>
+
+        <label class="toggle-row" for="pref-desk-updates">
+          <div>
+            <strong>Desk Forwarding Updates</strong>
+            <div class="text-muted" style="font-size: 0.8rem;">
+              Notify when an officer forwards your invoice or adds remarks.
+            </div>
+          </div>
+          <input type="checkbox" id="pref-desk-updates" ${prefs.notifyDeskUpdates ? "checked" : ""} />
+        </label>
+
+        <label class="toggle-row" for="pref-payment-updates">
+          <div>
+            <strong>Payment Completion Alerts</strong>
+            <div class="text-muted" style="font-size: 0.8rem;">
+              Notify when Treasury (Desk 5) marks an invoice as Paid.
+            </div>
+          </div>
+          <input type="checkbox" id="pref-payment-updates" ${prefs.notifyPayment ? "checked" : ""} />
+        </label>
+      </section>
+
+      <section class="card">
+        <span class="eyebrow">ACCOUNT &amp; SECURITY</span>
+        <h2 style="margin-top: 0.25rem;">Password &amp; Session</h2>
+        <div class="toggle-row">
+          <div>
+            <strong>Password Reset</strong>
+            <div class="text-muted" style="font-size: 0.8rem;">
+              Send a Firebase password reset link to <span class="mono">${escapeHtml(user.email || "")}</span>.
+            </div>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="settings-reset-pw-btn">
+            Send Reset Email
+          </button>
+        </div>
+        <div class="toggle-row">
+          <div>
+            <strong>Sign Out</strong>
+            <div class="text-muted" style="font-size: 0.8rem;">
+              End your active session on this browser.
+            </div>
+          </div>
+          <button type="button" class="btn btn-terracotta btn-sm" id="settings-signout-btn">
+            Sign Out
+          </button>
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+/* --- OFFICER DASHBOARD --- */
+function renderOfficerDashboard(root, user) {
+  const assigned = AppState.invoices.filter(
+    (inv) => !inv.paidAt && Number(inv.currentDeskIndex) === Number(user.deskIndex)
+  );
+  const viewList = AppState.dashboardTab === "all" ? AppState.invoices : assigned;
+  const evaluated = viewList.map((inv) => ({ inv, m: evaluateInvoiceMetrics(inv) }));
+
+  const assignedEval = assigned.map((inv) => ({ inv, m: evaluateInvoiceMetrics(inv) }));
+  const overdue = assignedEval.filter(({ m }) => m.status === "Overdue").length;
+  const atRisk = assignedEval.filter(({ m }) => m.status === "At Risk").length;
+  const deskConfig = getDeskConfig(user.deskIndex);
+
+  root.innerHTML = `
+    <div class="grid-4" style="margin-bottom: 1.25rem;">
+      <div class="card stat-card">
+        <span class="stat-label">Action Needed</span>
+        <span class="stat-value">${assigned.length}</span>
+        <span class="stat-meta">Assigned to Desk ${user.deskIndex}</span>
+      </div>
+      <div class="card stat-card">
+        <span class="stat-label">Overdue</span>
+        <span class="stat-value text-terracotta">${overdue}</span>
+        <span class="stat-meta">Past desk or 45d limit</span>
+      </div>
+      <div class="card stat-card">
+        <span class="stat-label">Approaching Limit</span>
+        <span class="stat-value">${atRisk}</span>
+        <span class="stat-meta">Within warning window</span>
+      </div>
+      <div class="card stat-card">
+        <span class="stat-label">Desk Allowance</span>
+        <span class="stat-value">${deskConfig.allowedDays}d</span>
+        <span class="stat-meta">Prototype rule</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2>${AppState.dashboardTab === "all" ? "All Invoices (Read-Only Outside Your Desk)" : `Desk ${user.deskIndex} Action Queue`}</h2>
+      </div>
+
+      ${
+        evaluated.length === 0
+          ? `<div class="empty-state">No active invoices currently waiting at Desk ${user.deskIndex}.</div>`
+          : `<div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Invoice</th>
+                    <th>Department</th>
+                    <th>Amount</th>
+                    <th>Holding</th>
+                    <th>Deadline</th>
+                    <th>Status</th>
+                    <th>Required Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${evaluated
+                    .map(({ inv, m }) => {
+                      const canAct = !inv.paidAt && Number(inv.currentDeskIndex) === Number(user.deskIndex);
+                      return `
+                      <tr>
+                        <td data-label="Invoice">
+                          <div class="mono" style="font-weight: 700;">${escapeHtml(inv.trackingId)}</div>
+                          <div class="text-muted" style="font-size: 0.76rem;">${escapeHtml(inv.businessName)}</div>
+                        </td>
+                        <td data-label="Department">${escapeHtml(inv.department)}</td>
+                        <td data-label="Amount"><strong>${formatINR(inv.amount)}</strong></td>
+                        <td data-label="Holding">
+                          <strong>${m.deskHoldingDays}d</strong> / ${m.deskAllowedDays}d
+                          ${m.isDeskOverdue ? `<div class="text-terracotta" style="font-size: 0.74rem;">${m.deskOverdueLabel} over</div>` : ""}
+                        </td>
+                        <td data-label="Deadline">
+                          ${
+                            m.isPaid
+                              ? "Paid"
+                              : m.isOverallOverdue
+                                ? `<span class="text-terracotta">${m.overallOverdueLabel} overdue</span>`
+                                : `${m.overallRemainingDays}d left`
+                          }
+                        </td>
+                        <td data-label="Status"><span class="badge ${m.badgeClass}"><span class="badge-dot"></span>${escapeHtml(m.status)}</span></td>
+                        <td data-label="Required Action">
+                          <div style="display: flex; gap: 0.35rem; justify-content: flex-end; flex-wrap: wrap;">
+                            <button type="button" class="btn btn-ghost btn-sm" data-open-track="${escapeHtml(inv.trackingId)}">Details</button>
+                            ${
+                              canAct
+                                ? `
+                                  <button type="button" class="btn btn-secondary btn-sm" data-message-officer="${escapeHtml(inv.trackingId)}">Chat</button>
+                                  <button type="button" class="btn btn-secondary btn-sm" data-officer-action="remark" data-invoice-id="${escapeHtml(inv.id)}">Remark</button>
+                                  ${
+                                    !inv.isReturned
+                                      ? `<button type="button" class="btn btn-terracotta btn-sm" data-officer-action="return" data-invoice-id="${escapeHtml(inv.id)}">Return</button>`
+                                      : ""
+                                  }
+                                  ${
+                                    user.deskIndex === 5
+                                      ? `<button type="button" class="btn btn-primary btn-sm" data-officer-action="pay" data-invoice-id="${escapeHtml(inv.id)}">Mark Paid</button>`
+                                      : !inv.isReturned
+                                        ? `<button type="button" class="btn btn-primary btn-sm" data-officer-action="approve" data-invoice-id="${escapeHtml(inv.id)}">Forward &rarr; D${user.deskIndex + 1}</button>`
+                                        : ""
+                                  }
+                                `
+                                : `<span class="text-muted" style="font-size: 0.76rem; align-self: center;">At D${inv.currentDeskIndex}</span>`
+                            }
+                          </div>
+                        </td>
+                      </tr>
+                    `;
+                    })
+                    .join("")}
+                </tbody>
+              </table>
+            </div>`
+      }
+    </div>
+  `;
+}
+/* --- ADMIN DASHBOARD --- */
+function renderAdminDashboard(root) {
+  const all = AppState.invoices.map((inv) => ({ inv, m: evaluateInvoiceMetrics(inv) }));
+  const totalCount = all.length;
+  const pendingAmount = all
+    .filter(({ m }) => !m.isPaid)
+    .reduce((sum, { inv }) => sum + Number(inv.amount || 0), 0);
+  const onTrackCount = all.filter(({ m }) => m.status === "On Track").length;
+  const atRiskCount = all.filter(({ m }) => m.status === "At Risk").length;
+  const paidCount = all.filter(({ m }) => m.status === "Paid").length;
+  const overdueCount = all.filter(({ m }) => m.status === "Overdue").length;
+
+  const avgProcessing = totalCount
+    ? (all.reduce((sum, { m }) => sum + m.overallElapsedDays, 0) / totalCount).toFixed(1)
+    : "0.0";
+
+  if (AppState.dashboardTab === "all") {
+    const officers = Array.from(
+      new Set([
+        ...WORKFLOW_CONFIG.DESKS.map((d) => d.defaultOfficerName),
+        ...all.map(({ inv }) => inv.currentOfficerName).filter(Boolean)
+      ])
+    );
+
+    const filtered = all.filter(({ inv, m }) => {
+      const q = AppState.searchQuery.toLowerCase();
+      const matchesQ =
+        !q ||
+        inv.trackingId.toLowerCase().includes(q) ||
+        inv.vendorName.toLowerCase().includes(q) ||
+        inv.businessName.toLowerCase().includes(q) ||
+        inv.department.toLowerCase().includes(q) ||
+        inv.currentOfficerName.toLowerCase().includes(q);
+      const matchesStatus = AppState.statusFilter === "ALL" || m.status === AppState.statusFilter;
+      const matchesDesk =
+        AppState.adminDeskFilter === "ALL" || Number(inv.currentDeskIndex) === Number(AppState.adminDeskFilter);
+      const matchesOfficer =
+        AppState.adminOfficerFilter === "ALL" || inv.currentOfficerName === AppState.adminOfficerFilter;
+      return matchesQ && matchesStatus && matchesDesk && matchesOfficer;
+    });
+
+    const statuses = [
+      { value: "ALL", label: "All Invoices" },
+      { value: "On Track", label: "On Track" },
+      { value: "At Risk", label: "At Risk" },
+      { value: "Paid", label: "Paid" },
+      { value: "Overdue", label: "Overdue" },
+      { value: "Returned for Correction", label: "Returned for Correction" }
+    ];
+
+    root.innerHTML = `
+      <div class="grid-4" style="margin-bottom: 1.25rem;">
+        <button type="button" class="card stat-card stat-card--clickable ${AppState.statusFilter === "On Track" ? "is-selected" : ""}" data-admin-status-card="On Track">
+          <span class="stat-label">On Track</span>
+          <span class="stat-value">${onTrackCount}</span>
+          <span class="stat-meta">Click to filter</span>
+        </button>
+        <button type="button" class="card stat-card stat-card--clickable ${AppState.statusFilter === "At Risk" ? "is-selected" : ""}" data-admin-status-card="At Risk">
+          <span class="stat-label">At Risk</span>
+          <span class="stat-value">${atRiskCount}</span>
+          <span class="stat-meta">Click to filter</span>
+        </button>
+        <button type="button" class="card stat-card stat-card--clickable ${AppState.statusFilter === "Paid" ? "is-selected" : ""}" data-admin-status-card="Paid">
+          <span class="stat-label">Paid</span>
+          <span class="stat-value">${paidCount}</span>
+          <span class="stat-meta">Click to filter</span>
+        </button>
+        <button type="button" class="card stat-card stat-card--clickable ${AppState.statusFilter === "Overdue" ? "is-selected" : ""}" data-admin-status-card="Overdue">
+          <span class="stat-label">Overdue</span>
+          <span class="stat-value text-terracotta">${overdueCount}</span>
+          <span class="stat-meta">Click to filter</span>
+        </button>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>All Invoices (${filtered.length})</h2>
+            <p class="text-muted" style="font-size: 0.8rem; margin: 0;">
+              Status indicators reflect processing timelines and do not alone measure individual officer performance.
+            </p>
+          </div>
+          ${
+            AppState.statusFilter !== "ALL" ||
+            AppState.adminDeskFilter !== "ALL" ||
+            AppState.adminOfficerFilter !== "ALL" ||
+            AppState.searchQuery
+              ? `<button type="button" class="btn btn-ghost btn-sm" id="admin-clear-filters-btn">Clear Filters</button>`
+              : ""
+          }
+        </div>
+
+        <div class="filter-bar">
+          <input
+            type="search"
+            id="dash-search-input"
+            class="form-control"
+            placeholder="Search ID, vendor, department, officer..."
+            value="${escapeHtml(AppState.searchQuery)}"
+          />
+          <select id="dash-status-filter" class="form-control" aria-label="Filter by invoice status">
+            ${statuses
+              .map(
+                (st) =>
+                  `<option value="${st.value}" ${AppState.statusFilter === st.value ? "selected" : ""}>${st.label}</option>`
+              )
+              .join("")}
+          </select>
+          <select id="admin-desk-filter" class="form-control" aria-label="Filter by processing desk">
+            <option value="ALL" ${AppState.adminDeskFilter === "ALL" ? "selected" : ""}>All Desks</option>
+            ${WORKFLOW_CONFIG.DESKS.map(
+              (d) =>
+                `<option value="${d.index}" ${String(AppState.adminDeskFilter) === String(d.index) ? "selected" : ""}>D${d.index}: ${escapeHtml(d.name)}</option>`
+            ).join("")}
+          </select>
+          <select id="admin-officer-filter" class="form-control" aria-label="Filter by responsible officer">
+            <option value="ALL" ${AppState.adminOfficerFilter === "ALL" ? "selected" : ""}>All Officers</option>
+            ${officers
+              .map(
+                (name) =>
+                  `<option value="${escapeHtml(name)}" ${AppState.adminOfficerFilter === name ? "selected" : ""}>${escapeHtml(name)}</option>`
+              )
+              .join("")}
+          </select>
+        </div>
+
+        ${
+          filtered.length === 0
+            ? `<div class="empty-state">No invoices match the selected filters.</div>`
+            : `<div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Invoice ID</th>
+                      <th>Vendor</th>
+                      <th>Amount</th>
+                      <th>Officer</th>
+                      <th>Desk</th>
+                      <th>Holding</th>
+                      <th>Deadline</th>
+                      <th>Status</th>
+                      <th>Details</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${filtered
+                      .map(({ inv, m }) => `
+                      <tr>
+                        <td data-label="Invoice ID" class="mono"><strong>${escapeHtml(inv.trackingId)}</strong></td>
+                        <td data-label="Vendor">
+                          <div>${escapeHtml(inv.businessName)}</div>
+                          <div class="text-muted" style="font-size: 0.74rem;">${escapeHtml(inv.department)}</div>
+                        </td>
+                        <td data-label="Amount"><strong>${formatINR(inv.amount)}</strong></td>
+                        <td data-label="Officer">${escapeHtml(inv.currentOfficerName)}</td>
+                        <td data-label="Desk">D${inv.currentDeskIndex}: ${escapeHtml(inv.currentDeskName)}</td>
+                        <td data-label="Holding">${m.deskHoldingDays}d / ${m.deskAllowedDays}d</td>
+                        <td data-label="Deadline">
+                          <div>${formatShortDate(m.overallDeadlineISO)}</div>
+                          <div class="text-muted" style="font-size: 0.74rem;">
+                            ${
+                              m.isPaid
+                                ? `Paid (${m.overallElapsedDays}d)`
+                                : m.isOverallOverdue
+                                  ? `<span class="text-terracotta">${m.overallOverdueLabel} overdue</span>`
+                                  : `${m.overallRemainingDays}d left`
+                            }
+                          </div>
+                        </td>
+                        <td data-label="Status"><span class="badge ${m.badgeClass}"><span class="badge-dot"></span>${escapeHtml(m.status)}</span></td>
+                        <td data-label="Details">
+                          <button type="button" class="btn btn-secondary btn-sm" data-open-track="${escapeHtml(inv.trackingId)}">View</button>
+                        </td>
+                      </tr>
+                    `)
+                      .join("")}
+                  </tbody>
+                </table>
+              </div>`
+        }
+      </div>
+    `;
+    return;
+  }
+
+  const deskStats = WORKFLOW_CONFIG.DESKS.map((desk) => {
+    const durations = [];
+    let activeLoad = 0;
+
+    all.forEach(({ inv, m }) => {
+      if (!m.isPaid && Number(inv.currentDeskIndex) === desk.index) {
+        activeLoad += 1;
+        durations.push(m.deskHoldingDays);
+      } else {
+        const completed = (inv.stages || []).find((s) => s.deskIndex === desk.index && s.actualDays != null);
+        if (completed) durations.push(Number(completed.actualDays));
+      }
+    });
+
+    const avgDays = durations.length
+      ? Number((durations.reduce((a, b) => a + b, 0) / durations.length).toFixed(1))
+      : 0;
+
+    return { desk, activeLoad, avgDays };
+  });
+
+  const maxAvgDays = Math.max(15, ...deskStats.map((d) => d.avgDays));
+  const maxLoad = Math.max(1, ...deskStats.map((d) => d.activeLoad));
+
+  root.innerHTML = `
+    <div class="grid-4" style="margin-bottom: 1.25rem;">
+      <div class="card stat-card">
+        <span class="stat-label">Pending Payments</span>
+        <span class="stat-value">${formatINR(pendingAmount)}</span>
+        <span class="stat-meta">Across unpaid bills</span>
+      </div>
+      <div class="card stat-card">
+        <span class="stat-label">Overdue Invoices</span>
+        <span class="stat-value text-terracotta">${overdueCount}</span>
+        <span class="stat-meta">Immediate attention</span>
+      </div>
+      <div class="card stat-card">
+        <span class="stat-label">Avg. Processing</span>
+        <span class="stat-value">${avgProcessing}d</span>
+        <span class="stat-meta">vs. 45-day target</span>
+      </div>
+      <div class="card stat-card">
+        <span class="stat-label">Total Invoices</span>
+        <span class="stat-value">${totalCount}</span>
+        <span class="stat-meta">Recorded in ledger</span>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h3>Desk Bottlenecks (Avg. Days)</h3>
+            <p class="text-muted" style="font-size: 0.8rem; margin: 0;">Terracotta bars exceed prototype desk limits.</p>
+          </div>
+        </div>
+        <div class="chart-bars">
+          ${deskStats
+            .map(({ desk, avgDays }) => {
+              const pct = Math.min(100, Math.round((avgDays / maxAvgDays) * 100));
+              const isOver = avgDays > desk.allowedDays;
+              return `
+              <div class="chart-row">
+                <div>
+                  <strong>D${desk.index}: ${escapeHtml(desk.name)}</strong>
+                  <div class="text-muted" style="font-size: 0.72rem;">Limit ${desk.allowedDays}d</div>
+                </div>
+                <div class="chart-bar-bg">
+                  <div class="chart-bar-fill ${isOver ? "chart-bar-fill--warn" : ""}" style="width: ${pct}%;"></div>
+                </div>
+                <div class="mono" style="text-align: right;">${avgDays}d</div>
+              </div>
+            `;
+            })
+            .join("")}
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h3>Active Officer Workload</h3>
+            <p class="text-muted" style="font-size: 0.8rem; margin: 0;">Unpaid invoices currently held at each desk.</p>
+          </div>
+        </div>
+        <div class="chart-bars">
+          ${deskStats
+            .map(({ desk, activeLoad }) => {
+              const pct = Math.round((activeLoad / maxLoad) * 100);
+              return `
+              <div class="chart-row">
+                <div>
+                  <strong>${escapeHtml(desk.defaultOfficerName)}</strong>
+                  <div class="text-muted" style="font-size: 0.72rem;">Desk ${desk.index}</div>
+                </div>
+                <div class="chart-bar-bg">
+                  <div class="chart-bar-fill" style="width: ${pct}%;"></div>
+                </div>
+                <div class="mono" style="text-align: right;">${activeLoad} active</div>
+              </div>
+            `;
+            })
+            .join("")}
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+function renderFilterBarHtml() {
+  const statuses = ["ALL", "On Track", "At Risk", "Overdue", "Returned for Correction", "Paid"];
+  return `
+    <div class="filter-bar">
+      <input
+        type="search"
+        id="dash-search-input"
+        class="form-control"
+        placeholder="Search Tracking ID, Invoice #, Department, or Officer..."
+        value="${escapeHtml(AppState.searchQuery)}"
+      />
+      <select id="dash-status-filter" class="form-control" style="max-width: 210px;">
+        ${statuses
+          .map(
+            (st) =>
+              `<option value="${st}" ${AppState.statusFilter === st ? "selected" : ""}>${st === "ALL" ? "All Statuses" : st}</option>`
+          )
+          .join("")}
+      </select>
+    </div>
+  `;
+}
+
+/* ============================================================================
+   8. SIGNATURE FIVE-DESK TRACKING PAGE
+   ============================================================================ */
+
+function renderTrackingView() {
+  const root = document.getElementById("track-root");
+  const searchInput = document.getElementById("track-search-input");
+  if (!root) return;
+
+  if (searchInput) searchInput.value = AppState.trackedInvoiceId;
+
+  const isPrivateFirebaseGuest = AppState.firebaseReady && !AppState.user;
+  const searchPool = isPrivateFirebaseGuest
+    ? AppState.publicSamples
+    : AppState.invoices.length
+      ? AppState.invoices
+      : AppState.publicSamples;
+
+  const inv = searchPool.find((i) => i.trackingId.toUpperCase() === AppState.trackedInvoiceId.toUpperCase());
+
+  if (!inv) {
+    root.innerHTML = `
+      <div class="card empty-state">
+        <h2>Invoice "${escapeHtml(AppState.trackedInvoiceId)}" Not Available</h2>
+        <p class="text-muted">
+          ${
+            isPrivateFirebaseGuest
+              ? "Private invoices require signing in. Sign in to view your authorized invoices, or inspect fictional sample <strong class='mono'>BT-2026-4705</strong>."
+              : "Check the Tracking ID and try again, or try sample <strong class='mono'>BT-2026-4705</strong>."
+          }
+        </p>
+        ${isPrivateFirebaseGuest ? `<button type="button" class="btn btn-primary btn-sm" data-route="login" style="margin-top: 0.75rem;">Sign In</button>` : ""}
+      </div>
+    `;
+    return;
+  }
+
+  const m = evaluateInvoiceMetrics(inv);
+  const fillClass =
+    m.isOverallOverdue || m.isDeskOverdue
+      ? "progress-fill--overdue"
+      : m.isOverallAtRisk || m.isDeskAtRisk
+        ? "progress-fill--risk"
+        : "";
+
+  const warningsHtml = m.warnings
+    .map(
+      (w) => `
+      <div class="alert-box ${w.severity === "overdue" ? "alert-box--overdue" : ""}">
+        <strong>${w.severity === "overdue" ? "Overdue:" : "Warning:"}</strong> ${escapeHtml(w.message)}
+      </div>
+    `
+    )
+    .join("");
+
+  const timelineHtml = WORKFLOW_CONFIG.DESKS.map((desk) => {
+    const stageRecord = (inv.stages || []).find((s) => s.deskIndex === desk.index);
+    const isCompleted = m.isPaid || desk.index < inv.currentDeskIndex;
+    const isActive = !m.isPaid && desk.index === inv.currentDeskIndex;
+    const cls = isActive
+      ? `is-active ${m.isDeskOverdue ? "is-overdue" : ""}`
+      : isCompleted
+        ? "is-completed"
+        : "";
+
+    const durationText = stageRecord
+      ? stageRecord.departedAt
+        ? `${stageRecord.actualDays}d actual / ${desk.allowedDays}d limit`
+        : `${m.deskHoldingDays}d held / ${desk.allowedDays}d limit`
+      : `Limit: ${desk.allowedDays}d`;
+
+    return `
+      <article class="timeline-step ${cls}" aria-current="${isActive ? "step" : "false"}">
+        <div class="timeline-step__top">
+          <span class="timeline-node">${isCompleted ? "&#10003;" : desk.index}</span>
+          <span class="eyebrow">${isActive ? "Active" : isCompleted ? "Done" : "Next"}</span>
+        </div>
+        <div class="timeline-step__title">${escapeHtml(desk.name)}</div>
+        <div class="timeline-step__meta">
+          <div><strong>Officer:</strong> ${escapeHtml(stageRecord?.officerName || desk.defaultOfficerName)}</div>
+          <div><strong>Arrived:</strong> ${stageRecord ? formatShortDate(stageRecord.arrivedAt) : "—"}</div>
+          <div><strong>Departed:</strong> ${stageRecord?.departedAt ? formatShortDate(stageRecord.departedAt) : isActive ? "In progress" : "—"}</div>
+          <div><strong>Duration:</strong> ${escapeHtml(durationText)}</div>
+          ${stageRecord?.remarks ? `<div style="margin-top: 0.2rem; font-style: italic;">"${escapeHtml(stageRecord.remarks)}"</div>` : ""}
+        </div>
+      </article>
+    `;
+  }).join("");
+
+  const historyHtml = [...(inv.history || [])]
+    .reverse()
+    .map(
+      (h) => `
+      <li class="activity-item">
+        <div class="mono text-muted" style="font-size: 0.78rem;">${formatDateTime(h.timestamp)}</div>
+        <div>
+          <div><strong>${escapeHtml(h.action)}</strong> &middot; <span class="text-muted">${escapeHtml(h.deskName)}</span></div>
+          <div style="font-size: 0.84rem;">${escapeHtml(h.actor)}</div>
+          <div class="text-muted" style="font-size: 0.83rem; margin-top: 0.15rem;">${escapeHtml(h.remarks)}</div>
+        </div>
+      </li>
+    `
+    )
+    .join("");
+
+  root.innerHTML = `
+    ${isPrivateFirebaseGuest ? `<div class="alert-box">Showing fictional sample data. Sign in to view private live invoices.</div>` : ""}
+    ${warningsHtml}
+
+    <section class="card" style="margin-bottom: 1.5rem;">
+      <div class="card-header">
+        <div>
+          <span class="eyebrow">${escapeHtml(inv.department)}</span>
+          <h1 style="font-size: clamp(1.55rem, 3vw, 2.25rem); margin-top: 0.3rem;">
+            <span class="mono">${escapeHtml(inv.trackingId)}</span> &mdash; ${formatINR(inv.amount)}
+          </h1>
+          <div class="text-muted" style="font-size: 0.88rem;">
+            ${escapeHtml(inv.businessName)} &middot; #${escapeHtml(inv.invoiceNumber)} &middot; PO ${escapeHtml(inv.poReference)}
+          </div>
+        </div>
+        <span class="badge ${m.badgeClass}" style="font-size: 0.84rem; padding: 0.38rem 0.8rem;">
+          <span class="badge-dot"></span>${escapeHtml(m.status)}
+        </span>
+      </div>
+
+      <div class="grid-4" style="margin: 1.15rem 0;">
+        <div class="card card-compact" style="background: var(--bg-page);">
+          <span class="stat-label">Current Holder</span>
+          <div style="font-weight: 700; margin-top: 0.25rem;">${escapeHtml(inv.currentOfficerName)}</div>
+          <div class="text-muted" style="font-size: 0.78rem;">D${inv.currentDeskIndex}: ${escapeHtml(inv.currentDeskName)}</div>
+        </div>
+        <div class="card card-compact" style="background: var(--bg-page);">
+          <span class="stat-label">Desk Holding</span>
+          <div style="font-weight: 700; margin-top: 0.25rem;">${m.deskHoldingDays}d / ${m.deskAllowedDays}d</div>
+          <div class="text-muted" style="font-size: 0.78rem;">Due ${formatShortDate(m.deskDeadlineISO)}</div>
+        </div>
+        <div class="card card-compact" style="background: var(--bg-page);">
+          <span class="stat-label">Overall Deadline</span>
+          <div style="font-weight: 700; margin-top: 0.25rem;">${formatShortDate(m.overallDeadlineISO)}</div>
+          <div class="text-muted" style="font-size: 0.78rem;">Submitted ${formatShortDate(inv.submittedAt)}</div>
+        </div>
+        <div class="card card-compact" style="background: var(--bg-page);">
+          <span class="stat-label">Remaining Time</span>
+          <div style="font-weight: 700; margin-top: 0.25rem;" class="${m.isOverallOverdue ? "text-terracotta" : ""}">
+            ${
+              m.isPaid
+                ? `Paid in ${m.overallElapsedDays}d`
+                : m.isOverallOverdue
+                  ? `${m.overallOverdueLabel} overdue`
+                  : `${m.overallRemainingDays}d left`
+            }
+          </div>
+          <div class="text-muted" style="font-size: 0.78rem;">${m.isPaid ? `Paid ${formatShortDate(inv.paidAt)}` : `${m.overallElapsedDays} of 45d elapsed`}</div>
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; font-size: 0.78rem; margin-bottom: 0.35rem;">
+        <span>45-Day Window</span>
+        <span class="mono">${m.progressPercent}%</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill ${fillClass}" style="width: ${m.progressPercent}%;"></div>
+      </div>
+
+      <h2 style="margin-top: 1.75rem; font-size: 1.15rem;">Five-Desk Timeline</h2>
+      <div class="timeline">${timelineHtml}</div>
+    </section>
+
+    <section class="card">
+      <h2 style="font-size: 1.15rem;">Activity History</h2>
+      <p class="text-muted" style="font-size: 0.84rem; margin: 0 0 0.85rem;">
+        Goods: ${escapeHtml(inv.goodsDescription)}
+      </p>
+      <ul class="activity-list">${historyHtml}</ul>
+    </section>
+  `;
+}
+
+/* ============================================================================
+   9. NOTIFICATIONS, CUSTOM DEPARTMENT MODAL & OFFICER MODAL
+   ============================================================================ */
+
+function renderNotificationsUI() {
+  const user = AppState.user;
+  const badge = document.getElementById("notif-unread-badge");
+  const listEl = document.getElementById("notif-list");
+  if (!badge || !listEl || !user) return;
+
+  const mine = AppState.notifications.filter((n) => n.recipientId === user.uid);
+  const unread = mine.filter((n) => !n.read).length;
+
+  badge.style.display = unread > 0 ? "inline-flex" : "none";
+  badge.textContent = unread > 9 ? "9+" : String(unread);
+
+  if (!mine.length) {
+    listEl.innerHTML = `<div style="padding: 1.25rem; text-align: center;" class="text-muted">No notifications yet.</div>`;
+    return;
+  }
+
+  listEl.innerHTML = mine
+    .map(
+      (n) => `
+      <div class="notif-item ${n.read ? "" : "is-unread"}" data-notif-id="${escapeHtml(n.id)}" data-notif-invoice="${escapeHtml(n.invoiceId || "")}">
+        <div style="display: flex; justify-content: space-between; gap: 0.5rem;">
+          <strong style="font-size: 0.84rem;">${escapeHtml(n.title)}</strong>
+          <span class="text-muted" style="font-size: 0.72rem;">${formatShortDate(n.createdAt)}</span>
+        </div>
+        <div class="text-muted" style="font-size: 0.79rem;">${escapeHtml(n.message)}</div>
+      </div>
+    `
+    )
+    .join("");
+}
+
+async function markNotificationRead(notifId) {
+  if (AppState.mode === "demo") {
+    const list = loadDemoNotifications().map((n) => (n.id === notifId ? { ...n, read: true } : n));
+    saveDemoNotifications(list);
+  } else if (fb) {
+    await fb.fsMod.updateDoc(fb.fsMod.doc(fb.db, "notifications", notifId), { read: true });
+  }
+}
+
+async function markAllNotificationsRead() {
+  if (!AppState.user) return;
+  if (AppState.mode === "demo") {
+    const list = loadDemoNotifications().map((n) =>
+      n.recipientId === AppState.user.uid ? { ...n, read: true } : n
+    );
+    saveDemoNotifications(list);
+  } else if (fb) {
+    const mine = AppState.notifications.filter((n) => !n.read);
+    await Promise.all(
+      mine.map((n) => fb.fsMod.updateDoc(fb.fsMod.doc(fb.db, "notifications", n.id), { read: true }))
+    );
+  }
+}
+
+function resetCustomDepartmentField() {
+  const group = document.getElementById("custom-dept-group");
+  const input = document.getElementById("inv-custom-department");
+  if (group) group.style.display = "none";
+  if (input) {
+    input.value = "";
+    input.required = false;
+  }
+}
+
+function openSubmitModal() {
+  const modal = document.getElementById("modal-submit-invoice");
+  const deptSelect = document.getElementById("inv-department");
+  deptSelect.innerHTML = DEPARTMENTS.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join("");
+  resetCustomDepartmentField();
+
+  if (AppState.user) {
+    document.getElementById("inv-vendor-name").value = AppState.user.name || "";
+    document.getElementById("inv-business-name").value = AppState.user.businessName || "";
+  }
+  document.getElementById("submit-invoice-error").textContent = "";
+  modal.classList.add("is-open");
+}
+
+function closeSubmitModal() {
+  document.getElementById("modal-submit-invoice")?.classList.remove("is-open");
+  document.getElementById("submit-invoice-form")?.reset();
+  resetCustomDepartmentField();
+}
+
+function openOfficerActionModal(invoiceId, actionType) {
+  const inv = AppState.invoices.find((i) => i.id === invoiceId);
+  if (!inv) return;
+
+  const modal = document.getElementById("modal-officer-action");
+  document.getElementById("officer-action-invoice-id").value = invoiceId;
+  document.getElementById("officer-action-type").value = actionType;
+  document.getElementById("officer-action-remarks").value = "";
+  document.getElementById("officer-action-error").textContent = "";
+
+  const titles = {
+    approve: `Forward to Desk ${inv.currentDeskIndex + 1}`,
+    return: "Return for Correction",
+    remark: "Add Remarks",
+    pay: "Record Payment Completion"
+  };
+
+  const hints = {
+    approve: "Optional verification notes. Stages cannot be skipped.",
+    return: "Mandatory reason. Returning an invoice does not reset its 45-day deadline.",
+    remark: "Recorded in the chronological activity log.",
+    pay: "Stops the 45-day clock. Does not transfer real money."
+  };
+
+  document.getElementById("officer-modal-eyebrow").textContent = `DESK ${inv.currentDeskIndex} ACTION`;
+  document.getElementById("officer-modal-title").textContent = titles[actionType] || "Process Invoice";
+  document.getElementById("officer-remarks-hint").textContent = hints[actionType] || "";
+  document.getElementById("officer-action-submit-btn").textContent =
+    actionType === "pay" ? "Confirm Paid" : actionType === "return" ? "Return Invoice" : "Confirm";
+
+  document.getElementById("officer-modal-summary").innerHTML = `
+    <div style="display: flex; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;">
+      <div>
+        <strong class="mono">${escapeHtml(inv.trackingId)}</strong> &middot; ${escapeHtml(inv.businessName)}
+      </div>
+      <strong>${formatINR(inv.amount)}</strong>
+    </div>
+  `;
+
+  modal.classList.add("is-open");
+}
+
+function closeSidebarMobile() {
+  document.getElementById("app-sidebar")?.classList.remove("is-open");
+  document.getElementById("sidebar-backdrop")?.classList.remove("is-visible");
+}
+
+/* ============================================================================
+   10. BOOTSTRAP & GLOBAL EVENT HANDLERS
+   ============================================================================ */
+
+async function bootstrap() {
+  initTheme();
+  setupNavbarScrollHighlight();
+  await initFirebaseIfConfigured();
+
+  // Seed Invoice Connect demo conversation if not present
+  loadConnectStore();
+
+  if (AppState.firebaseReady && fb) {
+    fb.authMod.onAuthStateChanged(fb.auth, async (firebaseUser) => {
+      if (firebaseUser) {
+        try {
+          const snap = await fb.fsMod.getDoc(fb.fsMod.doc(fb.db, "users", firebaseUser.uid));
+          if (snap.exists()) {
+            AppState.mode = "firebase";
+            AppState.user = { uid: firebaseUser.uid, ...snap.data() };
+            if (AppState.user.preferences?.theme) {
+              applyThemePreference(AppState.user.preferences.theme, true);
+            }
+            startDataListeners();
+            renderCurrentView();
+          }
+        } catch (err) {
+          console.error("Failed to restore user profile:", err);
+        }
+      }
+    });
+  } else {
+    AppState.invoices = loadDemoInvoices();
+    AppState.notifications = loadDemoNotifications();
+    try {
+      const savedDemoUser = localStorage.getItem(LS_DEMO_USER_KEY);
+      if (savedDemoUser) {
+        AppState.user = JSON.parse(savedDemoUser);
+        runAutomaticDeadlineWarnings();
+        renderNotificationsUI();
+      }
+    } catch {
+      AppState.user = null;
+    }
+  }
+
+  let isRegisterTab = false;
+
+  document.addEventListener("click", async (e) => {
+    const notifPanel = document.getElementById("notif-panel");
+    if (
+      notifPanel?.classList.contains("is-open") &&
+      !e.target.closest("#notif-panel") &&
+      !e.target.closest("#notif-toggle-btn")
+    ) {
+      notifPanel.classList.remove("is-open");
+    }
+
+    if (e.target.closest("[data-close-mobile-nav]")) {
+      document.getElementById("landing-mobile-nav")?.classList.remove("is-open");
+      document.getElementById("landing-menu-btn")?.setAttribute("aria-expanded", "false");
+    }
+
+    // FAQ Accordion
+    const faqTrigger = e.target.closest(".faq-trigger");
+    if (faqTrigger) {
+      const item = faqTrigger.closest(".faq-item");
+      const isOpen = item.classList.toggle("is-open");
+      faqTrigger.setAttribute("aria-expanded", String(isOpen));
+      return;
+    }
+
+    // Route navigation
+    const routeBtn = e.target.closest("[data-route]");
+    if (routeBtn) {
+      e.preventDefault();
+      navigateTo(routeBtn.dataset.route, { presetRole: routeBtn.dataset.presetRole || null });
+      return;
+    }
+
+    // Hero sample switcher
+    const sampleBtn = e.target.closest("[data-hero-sample]");
+    if (sampleBtn) {
+      AppState.heroSampleIndex = Number(sampleBtn.dataset.heroSample);
+      renderHeroPreview();
+      renderHomepageBottleneckGraph();
+      return;
+    }
+
+    // Open invoice tracker
+    const trackBtn = e.target.closest("[data-open-track]");
+    if (trackBtn) {
+      navigateTo("track", { trackingId: trackBtn.dataset.openTrack });
+      return;
+    }
+
+    // Invoice Connect: Open chat from "Message Officer" / "Chat" button
+    const msgBtn = e.target.closest("[data-message-officer]");
+    if (msgBtn) {
+      openInvoiceConnect(msgBtn.dataset.messageOfficer);
+      return;
+    }
+
+    // Invoice Connect: Select conversation thread
+    const threadBtn = e.target.closest("[data-connect-select]");
+    if (threadBtn) {
+      AppState.activeChatInvoiceId = threadBtn.dataset.connectSelect;
+      AppState.mobileChatOpen = true;
+      renderDashboard();
+      scrollChatToLatest();
+      return;
+    }
+
+    // Invoice Connect: Mobile back to thread list
+    if (e.target.closest("#connect-mobile-back")) {
+      AppState.mobileChatOpen = false;
+      renderDashboard();
+      return;
+    }
+
+    // Invoice Connect: Quick message chip populates input field
+    const quickChip = e.target.closest("[data-quick-msg]");
+    if (quickChip) {
+      const input = document.getElementById("connect-message-input");
+      if (input) {
+        input.value = quickChip.dataset.quickMsg;
+        input.focus();
+      }
+      return;
+    }
+
+    // Demo login
+    const demoLoginBtn = e.target.closest("[data-demo-login]");
+    if (demoLoginBtn) {
+      signInDemoUser(demoLoginBtn.dataset.demoLogin);
+      return;
+    }
+
+    // Sidebar tabs
+    const dashTabBtn = e.target.closest("[data-dash-tab]");
+    if (dashTabBtn) {
+      const tab = dashTabBtn.dataset.dashTab;
+      if (tab === "submit") {
+        openSubmitModal();
+      } else if (tab === "messages") {
+        openInvoiceConnect(null);
+      } else {
+        AppState.dashboardTab = tab;
+        AppState.isEditingProfile = false;
+        renderDashboard();
+      }
+      closeSidebarMobile();
+      return;
+    }
+
+    if (e.target.closest("#open-submit-modal-btn")) {
+      openSubmitModal();
+      return;
+    }
+
+    if (e.target.closest("#edit-profile-btn")) {
+      AppState.isEditingProfile = true;
+      renderDashboard();
+      return;
+    }
+    if (e.target.closest("#cancel-profile-btn")) {
+      AppState.isEditingProfile = false;
+      renderDashboard();
+      return;
+    }
+
+    const themeChoice = e.target.closest("[data-set-theme]");
+    if (themeChoice) {
+      const pref = themeChoice.dataset.setTheme;
+      applyThemePreference(pref, true);
+      await saveUserPreferences({ theme: pref });
+      renderDashboard();
+      return;
+    }
+
+    if (e.target.closest("#settings-reset-pw-btn")) {
+      await handlePasswordReset(AppState.user?.email);
+      return;
+    }
+    if (e.target.closest("#settings-signout-btn")) {
+      await signOutCurrentUser();
+      return;
+    }
+
+    const statusCard = e.target.closest("[data-admin-status-card]");
+    if (statusCard) {
+      const clickedStatus = statusCard.dataset.adminStatusCard;
+      AppState.statusFilter = AppState.statusFilter === clickedStatus ? "ALL" : clickedStatus;
+      renderDashboard();
+      return;
+    }
+    if (e.target.closest("#admin-clear-filters-btn")) {
+      AppState.searchQuery = "";
+      AppState.statusFilter = "ALL";
+      AppState.adminDeskFilter = "ALL";
+      AppState.adminOfficerFilter = "ALL";
+      renderDashboard();
+      return;
+    }
+
+    const resubmitBtn = e.target.closest("[data-resubmit-invoice]");
+    if (resubmitBtn) {
+      try {
+        await resubmitReturnedInvoice(resubmitBtn.dataset.resubmitInvoice);
+      } catch (err) {
+        showToast(err.message, "warn");
+      }
+      return;
+    }
+
+    const offBtn = e.target.closest("[data-officer-action]");
+    if (offBtn) {
+      openOfficerActionModal(offBtn.dataset.invoiceId, offBtn.dataset.officerAction);
+      return;
+    }
+
+    const closeModalBtn = e.target.closest("[data-close-modal]");
+    if (closeModalBtn) {
+      const modalId = closeModalBtn.dataset.closeModal;
+      if (modalId === "modal-submit-invoice") closeSubmitModal();
+      else document.getElementById(modalId)?.classList.remove("is-open");
+      return;
+    }
+
+    const notifItem = e.target.closest("[data-notif-id]");
+    if (notifItem) {
+      await markNotificationRead(notifItem.dataset.notifId);
+      if (notifItem.dataset.notifInvoice) {
+        navigateTo("track", { trackingId: notifItem.dataset.notifInvoice });
+      }
+      return;
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (document.getElementById("modal-submit-invoice")?.classList.contains("is-open")) {
+      closeSubmitModal();
+    }
+    document.getElementById("modal-officer-action")?.classList.remove("is-open");
+    document.getElementById("notif-panel")?.classList.remove("is-open");
+    closeSidebarMobile();
+  });
+
+  document.addEventListener("input", (e) => {
+    if (e.target.id === "dash-search-input") {
+      AppState.searchQuery = e.target.value;
+      renderDashboard();
+      const input = document.getElementById("dash-search-input");
+      if (input) {
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+      }
+      return;
+    }
+
+    if (e.target.id === "faq-search-input") {
+      const q = e.target.value.trim().toLowerCase();
+      let visibleCount = 0;
+      document.querySelectorAll("#faq-list .faq-item").forEach((item) => {
+        const text = item.textContent.toLowerCase();
+        const match = !q || text.includes(q);
+        item.style.display = match ? "" : "none";
+        if (match) visibleCount += 1;
+      });
+      const emptyMsg = document.getElementById("faq-empty-msg");
+      if (emptyMsg) emptyMsg.style.display = visibleCount === 0 ? "block" : "none";
+    }
+  });
+
+  document.addEventListener("change", async (e) => {
+    if (e.target.id === "dash-status-filter") {
+      AppState.statusFilter = e.target.value;
+      renderDashboard();
+      return;
+    }
+    if (e.target.id === "admin-desk-filter") {
+      AppState.adminDeskFilter = e.target.value;
+      renderDashboard();
+      return;
+    }
+    if (e.target.id === "admin-officer-filter") {
+      AppState.adminOfficerFilter = e.target.value;
+      renderDashboard();
+      return;
+    }
+    if (e.target.id === "inv-department") {
+      const isOther = e.target.value === "Other";
+      const group = document.getElementById("custom-dept-group");
+      const input = document.getElementById("inv-custom-department");
+      if (group && input) {
+        group.style.display = isOther ? "flex" : "none";
+        input.required = isOther;
+        if (!isOther) input.value = "";
+        else input.focus();
+      }
+      return;
+    }
+    if (e.target.id === "pref-desk-updates") {
+      await saveUserPreferences({ notifyDeskUpdates: e.target.checked });
+      return;
+    }
+    if (e.target.id === "pref-payment-updates") {
+      await saveUserPreferences({ notifyPayment: e.target.checked });
+    }
+  });
+
+  // Delegated form submissions (Profile + Invoice Connect Composer)
+  document.addEventListener("submit", async (e) => {
+    if (e.target.id === "connect-composer-form") {
+      e.preventDefault();
+      const input = document.getElementById("connect-message-input");
+      if (!input) return;
+      handleSendConnectMessage(input.value);
+      return;
+    }
+
+    if (e.target.id === "vendor-profile-form") {
+      e.preventDefault();
+      const errEl = document.getElementById("profile-error");
+      if (errEl) errEl.textContent = "";
+      try {
+        await saveVendorProfileUpdates({
+          name: document.getElementById("prof-name").value,
+          businessName: document.getElementById("prof-business").value,
+          phone: document.getElementById("prof-phone").value,
+          address: document.getElementById("prof-address").value,
+          gstin: document.getElementById("prof-gstin").value
+        });
+      } catch (err) {
+        if (errEl) errEl.textContent = err.message;
+      }
+    }
+  });
+
+  document.getElementById("toggle-password-btn")?.addEventListener("click", () => {
+    const pw = document.getElementById("auth-password");
+    const btn = document.getElementById("toggle-password-btn");
+    const showing = pw.type === "text";
+    pw.type = showing ? "password" : "text";
+    btn.textContent = showing ? "Show" : "Hide";
+    btn.setAttribute("aria-pressed", String(!showing));
+    btn.setAttribute("aria-label", showing ? "Show password" : "Hide password");
+  });
+
+  document.getElementById("forgot-password-btn")?.addEventListener("click", async () => {
+    const email = document.getElementById("auth-email").value.trim();
+    const errEl = document.getElementById("auth-error");
+    const okEl = document.getElementById("auth-success");
+    errEl.textContent = "";
+    okEl.textContent = "";
+    const sent = await handlePasswordReset(email);
+    if (sent) okEl.textContent = `Password reset link sent to ${email}. Check your inbox.`;
+  });
+
+  document.getElementById("landing-menu-btn")?.addEventListener("click", () => {
+    const drawer = document.getElementById("landing-mobile-nav");
+    const open = drawer.classList.toggle("is-open");
+    document.getElementById("landing-menu-btn").setAttribute("aria-expanded", String(open));
+  });
+
+  document.getElementById("open-sidebar-btn")?.addEventListener("click", () => {
+    document.getElementById("app-sidebar").classList.add("is-open");
+    document.getElementById("sidebar-backdrop").classList.add("is-visible");
+  });
+  document.getElementById("close-sidebar-btn")?.addEventListener("click", closeSidebarMobile);
+  document.getElementById("sidebar-backdrop")?.addEventListener("click", closeSidebarMobile);
+
+  document.getElementById("notif-toggle-btn")?.addEventListener("click", () => {
+    document.getElementById("notif-panel").classList.toggle("is-open");
+  });
+  document.getElementById("notif-mark-all-btn")?.addEventListener("click", markAllNotificationsRead);
+
+  document.getElementById("signout-btn")?.addEventListener("click", signOutCurrentUser);
+
+  document.getElementById("track-back-btn")?.addEventListener("click", () => {
+    navigateTo(AppState.user ? "dashboard" : "landing");
+  });
+
+  document.getElementById("tab-signin")?.addEventListener("click", () => {
+    isRegisterTab = false;
+    document.getElementById("tab-signin").classList.add("is-active");
+    document.getElementById("tab-register").classList.remove("is-active");
+    document.getElementById("register-only-fields").style.display = "none";
+    document.getElementById("auth-password").setAttribute("autocomplete", "current-password");
+    document.getElementById("auth-submit-btn").textContent = "Sign In";
+    document.getElementById("auth-error").textContent = "";
+    document.getElementById("auth-success").textContent = "";
+  });
+
+  document.getElementById("tab-register")?.addEventListener("click", () => {
+    isRegisterTab = true;
+    document.getElementById("tab-register").classList.add("is-active");
+    document.getElementById("tab-signin").classList.remove("is-active");
+    document.getElementById("register-only-fields").style.display = "block";
+    document.getElementById("auth-password").setAttribute("autocomplete", "new-password");
+    document.getElementById("auth-submit-btn").textContent = "Create Vendor Account";
+    document.getElementById("auth-error").textContent = "";
+    document.getElementById("auth-success").textContent = "";
+  });
+
+  document.getElementById("auth-form")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    handleFirebaseAuthSubmit(isRegisterTab);
+  });
+
+  document.getElementById("track-search-form")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const id = document.getElementById("track-search-input").value.trim();
+    if (id) {
+      AppState.trackedInvoiceId = id.toUpperCase();
+      renderTrackingView();
+    }
+  });
+
+  document.getElementById("submit-invoice-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById("submit-invoice-error");
+    errEl.textContent = "";
+
+    const selectedDept = document.getElementById("inv-department").value;
+    const customDept = document.getElementById("inv-custom-department").value.trim();
+    const finalDepartment = selectedDept === "Other" ? customDept : selectedDept;
+
+    const data = {
+      vendorName: document.getElementById("inv-vendor-name").value,
+      businessName: document.getElementById("inv-business-name").value,
+      invoiceNumber: document.getElementById("inv-number").value,
+      amount: document.getElementById("inv-amount").value,
+      department: finalDepartment,
+      poReference: document.getElementById("inv-po").value,
+      goodsDescription: document.getElementById("inv-goods").value
+    };
+
+    if (selectedDept === "Other" && customDept.length < 2) {
+      errEl.textContent = "Please enter a valid Department Name (at least 2 characters).";
+      document.getElementById("inv-custom-department")?.focus();
+      return;
+    }
+
+    if (
+      !data.vendorName.trim() ||
+      !data.businessName.trim() ||
+      !data.invoiceNumber.trim() ||
+      !data.department.trim() ||
+      !data.poReference.trim() ||
+      !data.goodsDescription.trim() ||
+      Number(data.amount) <= 0
+    ) {
+      errEl.textContent = "Complete all required fields and enter a valid INR amount greater than 0.";
+      return;
+    }
+
+    try {
+      const created = await submitNewInvoice(data);
+      closeSubmitModal();
+      showToast(`Invoice ${created.trackingId} submitted to Desk 1.`);
+    } catch (err) {
+      errEl.textContent = err.message;
+    }
+  });
+
+  document.getElementById("officer-action-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById("officer-action-error");
+    errEl.textContent = "";
+
+    const invoiceId = document.getElementById("officer-action-invoice-id").value;
+    const actionType = document.getElementById("officer-action-type").value;
+    const remarks = document.getElementById("officer-action-remarks").value;
+
+    try {
+      await performOfficerAction({ invoiceId, actionType, remarks });
+      document.getElementById("modal-officer-action").classList.remove("is-open");
+      showToast(`Action recorded for ${invoiceId}.`);
+    } catch (err) {
+      errEl.textContent = err.message;
+    }
+  });
+
+  renderCurrentView();
+}
+
+bootstrap();
